@@ -10,7 +10,9 @@ import {
   EyeOff,
   HardDrive,
   KeyRound,
+  LogOut,
   RefreshCw,
+  ShieldCheck,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -27,6 +29,7 @@ import {
   saveApiKey,
 } from "@/lib/db";
 import { shareOrDownloadBlob } from "@/lib/exportEngine";
+import type { AccessVerifyResponse } from "@/types/access";
 import type {
   BackupPayload,
   DateFormatPref,
@@ -38,11 +41,14 @@ interface SettingsViewProps {
   settings: Settings;
   records: SolicitRecord[];
   availableModels: Array<{ id: string; displayName: string }>;
+  access?: AccessVerifyResponse;
   onUpdateSettings: (patch: Partial<Settings>) => void;
   onRefreshModels: (apiKeyOverride?: string) => Promise<{ ok: boolean; message: string }>;
   onDataReloaded: () => Promise<void>;
   onClearAllData: () => Promise<void>;
   onOpenLearning: () => void;
+  onOpenAdmin?: () => void;
+  onSignOutAccess?: () => void;
 }
 
 function formatBytes(bytes: number): string {
@@ -61,11 +67,14 @@ export function SettingsView({
   settings,
   records,
   availableModels,
+  access,
   onUpdateSettings,
   onRefreshModels,
   onDataReloaded,
   onClearAllData,
   onOpenLearning,
+  onOpenAdmin,
+  onSignOutAccess,
 }: SettingsViewProps) {
   const [apiKey, setApiKey] = useState(() => loadApiKey());
   const [showKey, setShowKey] = useState(false);
@@ -185,6 +194,76 @@ export function SettingsView({
 
   return (
     <div className="space-y-5 max-w-3xl">
+      {/* Rental Access & Owner Admin Dashboard */}
+      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-blue-600" />
+            <div>
+              <h2 className="text-base font-bold">Access &amp; Rental Plan</h2>
+              <p className="text-xs text-slate-500">
+                {access?.role === "admin"
+                  ? "Signed in as Owner (Admin)"
+                  : access?.renterName
+                    ? `Active Renter: ${access.renterName}${
+                        access.planLabel ? ` · ${access.planLabel}` : ""
+                      }${access.expiresAt ? ` · Expires ${access.expiresAt}` : ""}`
+                    : access?.lockEnabled
+                      ? "Invite-only access active"
+                      : "Open Access mode"}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {onOpenAdmin && (
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="tap-target inline-flex items-center gap-1.5 rounded-xl bg-blue-600 text-white px-3.5 py-2 text-xs font-bold hover:bg-blue-700"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                Owner Admin &amp; Stats
+              </button>
+            )}
+            {onSignOutAccess && access?.lockEnabled && (
+              <button
+                type="button"
+                onClick={onSignOutAccess}
+                className="tap-target inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs font-semibold"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Switch / Lock
+              </button>
+            )}
+          </div>
+        </div>
+
+        {access?.role === "renter" && (
+          <div className="flex flex-wrap gap-3 text-xs bg-slate-50 dark:bg-slate-950/40 rounded-xl p-2.5 border border-slate-200 dark:border-slate-800">
+            <span>
+              AI Scanning:{" "}
+              <strong>
+                {access.permissions.allowAI
+                  ? access.permissions.scansRemainingToday !== null
+                    ? `${access.permissions.scansRemainingToday} left today`
+                    : "Allowed"
+                  : "Restricted"}
+              </strong>
+            </span>
+            {access.permissions.scansRemainingTotal !== null && (
+              <span>
+                Total Remaining: <strong>{access.permissions.scansRemainingTotal}</strong>
+              </span>
+            )}
+            <span>
+              Exports:{" "}
+              <strong>{access.permissions.allowExport ? "Allowed" : "Restricted"}</strong>
+            </span>
+          </div>
+        )}
+      </section>
+
       {/* Gemini API & Model */}
       <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-4">
         <div className="flex items-center gap-2">

@@ -12,6 +12,7 @@ import {
   FileImage,
 } from "lucide-react";
 import { RecordForm } from "@/components/RecordForm";
+import { getAccessAuthHeaders } from "@/lib/accessClient";
 import { loadApiKey, saveImagePair } from "@/lib/db";
 import { normalizeExtractionDraft } from "@/lib/extraction";
 import { processImageFile, type ProcessedImageBundle } from "@/lib/imageProcessor";
@@ -126,22 +127,27 @@ export function ScanQueueModal({
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            ...getAccessAuthHeaders(),
             ...(apiKey ? { "x-gemini-api-key": apiKey } : {}),
           },
           body: payloadStr,
         });
 
-        // Automatic free-tier 429 cooldown retry once
+        // Automatic free-tier 429 cooldown retry once (skip retry if quota limit reached)
         if (res.status === 429) {
-          await new Promise((r) => setTimeout(r, 3000));
-          res = await fetch("/api/extract", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              ...(apiKey ? { "x-gemini-api-key": apiKey } : {}),
-            },
-            body: payloadStr,
-          });
+          const cloneText = await res.clone().text();
+          if (!cloneText.toLowerCase().includes("limit") && !cloneText.toLowerCase().includes("quota")) {
+            await new Promise((r) => setTimeout(r, 3000));
+            res = await fetch("/api/extract", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                ...getAccessAuthHeaders(),
+                ...(apiKey ? { "x-gemini-api-key": apiKey } : {}),
+              },
+              body: payloadStr,
+            });
+          }
         }
 
         const json = (await res.json()) as {

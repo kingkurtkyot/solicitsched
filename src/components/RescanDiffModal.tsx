@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { RefreshCw, X, Check, ArrowRight } from "lucide-react";
 import { CURATED_FALLBACK_MODELS } from "@/config/gemini";
+import { getAccessAuthHeaders } from "@/lib/accessClient";
 import { getImageDataUrl, loadApiKey } from "@/lib/db";
 import { normalizeExtractionDraft } from "@/lib/extraction";
 import { buildLearningContextBlock } from "@/lib/learning";
@@ -114,6 +115,7 @@ export function RescanDiffModal({
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...getAccessAuthHeaders(),
           ...(apiKey ? { "x-gemini-api-key": apiKey } : {}),
         },
         body: JSON.stringify({

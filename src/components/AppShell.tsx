@@ -16,6 +16,7 @@ import {
   Search,
   Settings as SettingsIcon,
   Share2,
+  ShieldCheck,
   SlidersHorizontal,
   Trash2,
   Undo2,
@@ -74,6 +75,7 @@ import {
 } from "@/lib/filters";
 import { pickGroupColor } from "@/lib/fuzzy";
 import { collectCorrectionsFromDiff } from "@/lib/learning";
+import type { AccessVerifyResponse } from "@/types/access";
 import type {
   Correction,
   FilterPreset,
@@ -116,7 +118,13 @@ function HighlightText({ text, query }: { text: string; query: string }) {
   );
 }
 
-export function AppShell() {
+interface AppShellProps {
+  access?: AccessVerifyResponse;
+  onOpenAdmin?: () => void;
+  onSignOutAccess?: () => void;
+}
+
+export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps) {
   const [tab, setTab] = useState<ActiveTab>("home");
   const [loading, setLoading] = useState(true);
   const [storageError, setStorageError] = useState<string | null>(null);
@@ -164,6 +172,26 @@ export function AppShell() {
       setUndoToast(null);
     }, 10000);
   }, []);
+
+  const openScanModal = () => {
+    if (access && !access.permissions.allowAI) {
+      showUndo("AI scanning is restricted on your current plan.", async () => {});
+      return;
+    }
+    setShowScanModal(true);
+  };
+
+  const openExportModal = (target: {
+    records: SolicitRecord[];
+    title?: string;
+    initialMode?: "mobile" | "document";
+  }) => {
+    if (access && !access.permissions.allowExport) {
+      showUndo("Exporting and sharing are restricted on your current plan.", async () => {});
+      return;
+    }
+    setExportTarget(target);
+  };
 
   const reloadAllData = useCallback(async () => {
     const health = await checkIndexedDBHealth();
@@ -624,7 +652,7 @@ export function AppShell() {
 
           <button
             type="button"
-            onClick={() => setShowScanModal(true)}
+            onClick={openScanModal}
             className="tap-target w-full flex items-center justify-center gap-2 rounded-2xl bg-blue-600 text-white py-3 px-4 font-bold text-sm shadow-sm hover:bg-blue-700"
           >
             <Camera className="w-4 h-4" />
@@ -661,14 +689,26 @@ export function AppShell() {
           </nav>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setCreatingBlank(true)}
-          className="tap-target w-full flex items-center justify-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 py-2.5 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-        >
-          <Plus className="w-4 h-4" />
-          New Blank Record
-        </button>
+        <div className="space-y-2">
+          {onOpenAdmin && (
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              className="tap-target w-full flex items-center justify-center gap-2 rounded-xl bg-slate-900 dark:bg-slate-800 text-white py-2.5 text-xs font-bold hover:bg-slate-800"
+            >
+              <ShieldCheck className="w-4 h-4 text-blue-400" />
+              Owner Admin &amp; Stats
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setCreatingBlank(true)}
+            className="tap-target w-full flex items-center justify-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 py-2.5 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            <Plus className="w-4 h-4" />
+            New Blank Record
+          </button>
+        </div>
       </aside>
 
       {/* Main Content Area */}
@@ -689,6 +729,16 @@ export function AppShell() {
           </div>
 
           <div className="flex items-center gap-1.5">
+            {onOpenAdmin && access?.role === "admin" && (
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="lg:hidden tap-target inline-flex items-center gap-1 rounded-xl bg-slate-900 dark:bg-slate-800 text-white px-2.5 text-xs font-semibold"
+                aria-label="Owner Admin Dashboard"
+              >
+                <ShieldCheck className="w-4 h-4 text-blue-400" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setTab("learning")}
@@ -1163,7 +1213,7 @@ export function AppShell() {
                           <button
                             type="button"
                             onClick={() =>
-                              setExportTarget({
+                              openExportModal({
                                 records: filteredHomeRecords.filter((r) =>
                                   selectedIds.has(r.id)
                                 ),
@@ -1200,7 +1250,7 @@ export function AppShell() {
                       <div className="flex flex-wrap justify-center gap-2 pt-2">
                         <button
                           type="button"
-                          onClick={() => setShowScanModal(true)}
+                          onClick={openScanModal}
                           className="tap-target rounded-xl bg-blue-600 text-white px-4 py-2.5 text-sm font-semibold"
                         >
                           Scan First Document
@@ -1337,7 +1387,7 @@ export function AppShell() {
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    setExportTarget({
+                                    openExportModal({
                                       records: [r],
                                       title: r.title,
                                       initialMode: "mobile",
@@ -1399,7 +1449,7 @@ export function AppShell() {
                   onViewImage={(r) => setViewerImageTarget(r)}
                   onRestoreBatch={handleRestoreBatch}
                   onExportRecords={(recs, title) =>
-                    setExportTarget({ records: recs, title })
+                    openExportModal({ records: recs, title })
                   }
                   onDeleteFolderPermanent={handleDeleteFolderPermanent}
                   onRemoveArchivedImages={async (ids) => {
@@ -1439,7 +1489,7 @@ export function AppShell() {
                     const recs = records.filter(
                       (r) => !r.deletedAt && r.groupId === grp.id
                     );
-                    setExportTarget({ records: recs, title: `Group: ${grp.name}` });
+                    openExportModal({ records: recs, title: `Group: ${grp.name}` });
                   }}
                 />
               )}
@@ -1535,6 +1585,7 @@ export function AppShell() {
                   settings={settings}
                   records={records}
                   availableModels={availableModels}
+                  access={access}
                   onUpdateSettings={handleUpdateSettings}
                   onRefreshModels={refreshModels}
                   onDataReloaded={reloadAllData}
@@ -1543,6 +1594,8 @@ export function AppShell() {
                     await reloadAllData();
                   }}
                   onOpenLearning={() => setTab("learning")}
+                  onOpenAdmin={onOpenAdmin}
+                  onSignOutAccess={onSignOutAccess}
                 />
               )}
             </>
@@ -1553,7 +1606,7 @@ export function AppShell() {
       {/* Floating Scan Button (Mobile) */}
       <button
         type="button"
-        onClick={() => setShowScanModal(true)}
+        onClick={openScanModal}
         className="lg:hidden fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-30 w-14 h-14 rounded-full bg-blue-600 text-white shadow-xl flex items-center justify-center hover:bg-blue-700 active:scale-95 transition"
         aria-label="Scan flyer or solicitation"
       >
@@ -1697,10 +1750,16 @@ export function AppShell() {
             setDetailRecord(null);
             setEditingRecord(r);
           }}
-          onRescan={(r) => setRescanRecord(r)}
+          onRescan={(r) => {
+            if (access && !access.permissions.allowAI) {
+              showUndo("AI rescanning is restricted on your current plan.", async () => {});
+              return;
+            }
+            setRescanRecord(r);
+          }}
           onDuplicate={(r) => void handleDuplicate(r)}
           onShareCard={(r) =>
-            setExportTarget({
+            openExportModal({
               records: [r],
               title: r.title,
               initialMode: "mobile",

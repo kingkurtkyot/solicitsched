@@ -16,6 +16,7 @@ import {
   shareOrDownloadBlob,
   type ExportResult,
 } from "@/lib/exportEngine";
+import { trackExportUsage } from "@/lib/accessClient";
 import type { Group, Settings, SolicitRecord } from "@/types/models";
 
 interface ExportModalProps {
@@ -99,6 +100,7 @@ export function ExportModal({
                 onProgress: (step, cur, total) => setProgress({ step, cur, total }),
               });
         setResult(res);
+        void trackExportUsage();
         return res;
       } catch (err) {
         setError(err instanceof Error ? err.message : "Export generation failed.");

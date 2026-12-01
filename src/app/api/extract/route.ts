@@ -5,6 +5,7 @@ import {
   GEMINI_API_BASE,
   MAX_IMAGE_REQUEST_BYTES,
 } from "@/config/gemini";
+import { authorizeAndRecordAIScan } from "@/lib/accessStore";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -139,6 +140,20 @@ function supportsThinkingBudget(modelId: string): boolean {
 
 export async function POST(req: NextRequest) {
   try {
+    const accessCode = req.headers.get("x-access-code");
+    const adminKey = req.headers.get("x-admin-key");
+    const userAgent = req.headers.get("user-agent");
+
+    const authCheck = await authorizeAndRecordAIScan({
+      code: accessCode,
+      adminKey,
+      userAgent,
+      increment: false,
+    });
+    if (!authCheck.allowed) {
+      return NextResponse.json({ error: authCheck.error }, { status: authCheck.status });
+    }
+
     const contentLengthHeader = req.headers.get("content-length");
     if (contentLengthHeader && Number(contentLengthHeader) > MAX_IMAGE_REQUEST_BYTES) {
       return NextResponse.json(
@@ -309,6 +324,14 @@ export async function POST(req: NextRequest) {
     }
 
     const parsed = JSON.parse(rawJsonText);
+
+    await authorizeAndRecordAIScan({
+      code: accessCode,
+      adminKey,
+      userAgent,
+      increment: true,
+    });
+
     return NextResponse.json({ extracted: parsed, modelUsed: modelId });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Extraction failed.";
