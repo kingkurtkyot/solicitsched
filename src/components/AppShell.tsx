@@ -76,7 +76,13 @@ import {
   filterAndSortRecords,
 } from "@/lib/filters";
 import { pickGroupColor } from "@/lib/fuzzy";
-import { collectCorrectionsFromDiff } from "@/lib/learning";
+import {
+  fetchRootLearning,
+  getAccessAuthHeaders,
+  loadStoredAdminKey,
+  pushCorrectionsToRoot,
+} from "@/lib/accessClient";
+import { collectCorrectionsFromDiff, mergeCorrections } from "@/lib/learning";
 import {
   dismissAlertKey,
   evaluateDueAlerts,
@@ -147,6 +153,9 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
   const [records, setRecords] = useState<SolicitRecord[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [corrections, setCorrections] = useState<Correction[]>([]);
+  const [rootCorrections, setRootCorrections] = useState<Correction[]>([]);
+  const [rootLearningEnabled, setRootLearningEnabled] = useState(true);
+  const [rootTotalContributions, setRootTotalContributions] = useState(0);
   const [presets, setPresets] = useState<FilterPreset[]>([]);
   const [settings, setSettings] = useState<Settings>(() => loadSettings());
   const [availableModels, setAvailableModels] = useState(CURATED_FALLBACK_MODELS);
@@ -218,11 +227,12 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
       return;
     }
 
-    const [recs, grps, cors, prsts] = await Promise.all([
+    const [recs, grps, cors, prsts, rootSnap] = await Promise.all([
       getAllRecords(),
       getAllGroups(),
       getAllCorrections(),
       getAllPresets(),
+      fetchRootLearning(),
     ]);
 
     const currentSettings = loadSettings();
@@ -235,6 +245,11 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
     setRecords(updatedRecords);
     setGroups(grps);
     setCorrections(cors);
+    if (rootSnap) {
+      setRootCorrections(rootSnap.corrections);
+      setRootLearningEnabled(rootSnap.enabled);
+      setRootTotalContributions(rootSnap.totalContributions);
+    }
     setPresets(prsts);
     setSettings(currentSettings);
     setLoading(false);
@@ -368,6 +383,26 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
     [groups]
   );
 
+  const mergedCorrections = useMemo(
+    () => mergeCorrections(corrections, rootCorrections),
+    [corrections, rootCorrections]
+  );
+
+  const syncNewCorrectionsToRoot = useCallback(
+    async (
+      entries: Array<Omit<Correction, "id" | "createdAt" | "updatedAt" | "count">>
+    ) => {
+      if (entries.length === 0) return;
+      const snap = await pushCorrectionsToRoot(entries);
+      if (snap) {
+        setRootCorrections(snap.corrections);
+        setRootLearningEnabled(snap.enabled);
+        setRootTotalContributions(snap.totalContributions);
+      }
+    },
+    []
+  );
+
   const handleUpdateSettings = (patch: Partial<Settings>) => {
     const next = { ...settings, ...patch };
     setSettings(next);
@@ -419,6 +454,7 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
     if (newCorrections.length > 0) {
       await recordCorrections(newCorrections);
       setCorrections(await getAllCorrections());
+      void syncNewCorrectionsToRoot(newCorrections);
     }
   };
 
@@ -446,6 +482,7 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
       if (newCorrections.length > 0) {
         await recordCorrections(newCorrections);
         setCorrections(await getAllCorrections());
+        void syncNewCorrectionsToRoot(newCorrections);
       }
     }
     setEditingRecord(null);
@@ -1587,6 +1624,10 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
               {tab === "learning" && (
                 <LearningView
                   corrections={corrections}
+                  rootCorrections={rootCorrections}
+                  rootLearningEnabled={rootLearningEnabled}
+                  rootTotalContributions={rootTotalContributions}
+                  isAdmin={access?.role === "admin"}
                   groups={groups}
                   settings={settings}
                   onUpdateCorrection={async (c) => {
@@ -1600,6 +1641,70 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
                   onResetAll={async () => {
                     await clearAllCorrections();
                     setCorrections([]);
+                  }}
+                  onRefreshRootLearning={async () => {
+                    const snap = await fetchRootLearning();
+                    if (snap) {
+                      setRootCorrections(snap.corrections);
+                      setRootLearningEnabled(snap.enabled);
+                      setRootTotalContributions(snap.totalContributions);
+                    }
+                  }}
+                  onToggleRootLearning={async (enabled) => {
+                    const adminKey = loadStoredAdminKey();
+                    const res = await fetch("/api/learning", {
+                      method: "PATCH",
+                      headers: {
+                        "Content-Type": "application/json",
+                        ...getAccessAuthHeaders(),
+                        ...(adminKey ? { "x-admin-key": adminKey } : {}),
+                      },
+                      body: JSON.stringify({ enabled }),
+                    });
+                    if (res.ok) {
+                      const json = (await res.json()) as {
+                        enabled: boolean;
+                        corrections: Correction[];
+                        totalContributions: number;
+                      };
+                      setRootLearningEnabled(json.enabled);
+                      setRootCorrections(json.corrections);
+                      setRootTotalContributions(json.totalContributions);
+                    }
+                  }}
+                  onDeleteRootCorrection={async (id) => {
+                    const adminKey = loadStoredAdminKey();
+                    const res = await fetch(
+                      `/api/learning?id=${encodeURIComponent(id)}`,
+                      {
+                        method: "DELETE",
+                        headers: {
+                          ...getAccessAuthHeaders(),
+                          ...(adminKey ? { "x-admin-key": adminKey } : {}),
+                        },
+                      }
+                    );
+                    if (res.ok) {
+                      const json = (await res.json()) as {
+                        corrections: Correction[];
+                        totalContributions: number;
+                      };
+                      setRootCorrections(json.corrections);
+                      setRootTotalContributions(json.totalContributions);
+                    }
+                  }}
+                  onResetRootLearning={async () => {
+                    const adminKey = loadStoredAdminKey();
+                    const res = await fetch("/api/learning?all=1", {
+                      method: "DELETE",
+                      headers: {
+                        ...getAccessAuthHeaders(),
+                        ...(adminKey ? { "x-admin-key": adminKey } : {}),
+                      },
+                    });
+                    if (res.ok) {
+                      setRootCorrections([]);
+                    }
                   }}
                   onOpenSettings={() => setTab("settings")}
                 />
@@ -1816,7 +1921,7 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
       {showScanModal && (
         <ScanQueueModal
           groups={groups}
-          corrections={corrections}
+          corrections={mergedCorrections}
           settings={settings}
           onCreateGroup={handleCreateGroup}
           onSaveReviewedRecord={handleSaveReviewedRecord}
@@ -1901,7 +2006,7 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
               <RecordForm
                 initialRecord={editingRecord || makeBlankRecord()}
                 groups={groups}
-                corrections={corrections}
+                corrections={mergedCorrections}
                 mode={creatingBlank ? "create" : "edit"}
                 onCreateGroup={handleCreateGroup}
                 onSave={handleSaveEditedRecord}
@@ -1919,7 +2024,7 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
         <RescanDiffModal
           record={rescanRecord}
           groups={groups}
-          corrections={corrections}
+          corrections={mergedCorrections}
           settings={settings}
           availableModels={availableModels}
           onApply={async (updated, original) => {
@@ -1937,6 +2042,7 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
             if (diffCorr.length > 0) {
               await recordCorrections(diffCorr);
               setCorrections(await getAllCorrections());
+              void syncNewCorrectionsToRoot(diffCorr);
             }
           }}
           onClose={() => setRescanRecord(null)}

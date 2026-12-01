@@ -152,3 +152,44 @@ export function buildLearningContextBlock(options: {
 
   return sections.join("\n\n").slice(0, maxChars);
 }
+
+/**
+ * Merges device-local corrections with shared Root corrections,
+ * deduplicating matching signatures and summing reinforcement counts.
+ */
+export function mergeCorrections(
+  localCorrections: Correction[],
+  rootCorrections: Correction[]
+): Correction[] {
+  const bySig = new Map<string, Correction>();
+  const makeSig = (c: Correction) =>
+    [
+      c.field.toLowerCase().trim(),
+      c.aiValue.toLowerCase().trim(),
+      c.correctedValue.toLowerCase().trim(),
+      (c.groupName || "").toLowerCase().trim(),
+      (c.organizerName || "").toLowerCase().trim(),
+    ].join("::");
+
+  for (const c of rootCorrections) {
+    bySig.set(makeSig(c), { ...c });
+  }
+  for (const c of localCorrections) {
+    const sig = makeSig(c);
+    const existing = bySig.get(sig);
+    if (existing) {
+      bySig.set(sig, {
+        ...c,
+        count: Math.max(c.count, existing.count),
+        updatedAt: c.updatedAt > existing.updatedAt ? c.updatedAt : existing.updatedAt,
+      });
+    } else {
+      bySig.set(sig, { ...c });
+    }
+  }
+
+  return Array.from(bySig.values()).sort((a, b) => {
+    if (a.count !== b.count) return b.count - a.count;
+    return b.updatedAt.localeCompare(a.updatedAt);
+  });
+}

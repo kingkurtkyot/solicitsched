@@ -1,34 +1,52 @@
 "use client";
 
 import React, { useState } from "react";
-import { Brain, Edit3, Trash2, RotateCcw } from "lucide-react";
-import { buildLearningContextBlock } from "@/lib/learning";
+import { Brain, Edit3, Globe, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import { buildLearningContextBlock, mergeCorrections } from "@/lib/learning";
 import type { Correction, Group, Settings } from "@/types/models";
 
 interface LearningViewProps {
   corrections: Correction[];
+  rootCorrections?: Correction[];
+  rootLearningEnabled?: boolean;
+  rootTotalContributions?: number;
+  isAdmin?: boolean;
   groups: Group[];
   settings: Settings;
   onUpdateCorrection: (c: Correction) => Promise<void>;
   onDeleteCorrection: (id: string) => Promise<void>;
   onResetAll: () => Promise<void>;
+  onRefreshRootLearning?: () => Promise<void>;
+  onToggleRootLearning?: (enabled: boolean) => Promise<void>;
+  onDeleteRootCorrection?: (id: string) => Promise<void>;
+  onResetRootLearning?: () => Promise<void>;
   onOpenSettings: () => void;
 }
 
 export function LearningView({
   corrections,
+  rootCorrections = [],
+  rootLearningEnabled = true,
+  rootTotalContributions = 0,
+  isAdmin = false,
   groups,
   settings,
   onUpdateCorrection,
   onDeleteCorrection,
   onResetAll,
+  onRefreshRootLearning,
+  onToggleRootLearning,
+  onDeleteRootCorrection,
+  onResetRootLearning,
   onOpenSettings,
 }: LearningViewProps) {
   const [editing, setEditing] = useState<Correction | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [syncingRoot, setSyncingRoot] = useState(false);
 
+  const combinedCorrections = mergeCorrections(corrections, rootCorrections);
   const previewContext = buildLearningContextBlock({
-    corrections,
+    corrections: combinedCorrections,
     groups,
     customInstructions: settings.customInstructions,
   });
@@ -78,8 +96,114 @@ export function LearningView({
         </pre>
       </details>
 
-      {/* Corrections List */}
+      {/* Shared Root Learning Pool (cross-account owner + renters) */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-blue-200 dark:border-blue-900/60 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Globe className="w-4 h-4 text-blue-600 shrink-0" />
+            <div>
+              <h3 className="text-sm font-bold flex items-center gap-2">
+                Shared Root AI Learning ({rootCorrections.length})
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                    rootLearningEnabled
+                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                      : "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+                  }`}
+                >
+                  {rootLearningEnabled ? "Auto-Sync ON" : "Paused"}
+                </span>
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Anonymized field corrections from the owner and shared/rented accounts ({rootTotalContributions} total learnings absorbed). Personal records, contacts, payment details, and images stay private on each device.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {onRefreshRootLearning && (
+              <button
+                type="button"
+                onClick={async () => {
+                  setSyncingRoot(true);
+                  await onRefreshRootLearning();
+                  setSyncingRoot(false);
+                }}
+                className="tap-target inline-flex items-center gap-1 rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncingRoot ? "animate-spin" : ""}`} />
+                Sync Root
+              </button>
+            )}
+            {isAdmin && onToggleRootLearning && (
+              <button
+                type="button"
+                onClick={() => void onToggleRootLearning(!rootLearningEnabled)}
+                className="tap-target rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold"
+              >
+                {rootLearningEnabled ? "Pause Renter Sync" : "Resume Renter Sync"}
+              </button>
+            )}
+            {isAdmin && rootCorrections.length > 0 && onResetRootLearning && (
+              <button
+                type="button"
+                onClick={() => void onResetRootLearning()}
+                className="tap-target inline-flex items-center gap-1 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 px-3 py-1.5 text-xs font-semibold"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Clear Root
+              </button>
+            )}
+          </div>
+        </div>
+
+        {rootCorrections.length > 0 && (
+          <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+            {rootCorrections.map((c) => (
+              <div
+                key={`root-${c.id}`}
+                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 p-2.5 flex items-start justify-between gap-2 text-xs"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full">
+                      {c.field}
+                    </span>
+                    <span className="font-semibold text-slate-600 dark:text-slate-300">
+                      {c.groupName || c.organizerName || "Global"}
+                    </span>
+                    <span className="text-slate-400">· learned {c.count}×</span>
+                  </div>
+                  <p className="break-words">
+                    <span className="line-through text-red-600 dark:text-red-400 mr-2">
+                      {c.aiValue}
+                    </span>
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                      → {c.correctedValue}
+                    </span>
+                  </p>
+                </div>
+                {isAdmin && onDeleteRootCorrection && (
+                  <button
+                    type="button"
+                    onClick={() => void onDeleteRootCorrection(c.id)}
+                    className="tap-target flex items-center justify-center rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 px-2 shrink-0"
+                    aria-label="Delete root correction"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Corrections List (Device Local) */}
       <div className="space-y-2">
+        <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500 px-1">
+          Device-Local Corrections ({corrections.length})
+        </h3>
         {corrections.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-sm text-slate-500">
             No corrections recorded yet. Whenever you edit an extracted field on the Review

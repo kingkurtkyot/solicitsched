@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { get as blobGet, put as blobPut } from "@vercel/blob";
+import { detectStorageBackend, readJsonKV, writeJsonKV } from "@/lib/kvStore";
 import type {
   AccessPermissions,
   AccessRegistry,
@@ -7,12 +7,13 @@ import type {
   RenterRecord,
 } from "@/types/access";
 
-const REGISTRY_BLOB_PATH = "solicitsched-admin/registry.json";
-const REDIS_REGISTRY_KEY = "solicitsched:access:registry:v1";
+export { detectStorageBackend };
 
-declare global {
-  var __solicitschedRegistry: AccessRegistry | undefined;
-}
+const REGISTRY_KV_OPTIONS = {
+  redisKey: "solicitsched:access:registry:v1",
+  blobPath: "solicitsched-admin/registry.json",
+  memoryKey: "accessRegistry",
+};
 
 function getTodayYMD(): string {
   return new Date().toISOString().slice(0, 10);
@@ -24,16 +25,6 @@ function defaultRegistry(): AccessRegistry {
     renters: [],
     updatedAt: new Date().toISOString(),
   };
-}
-
-export function detectStorageBackend(): "redis" | "blob" | "memory" {
-  if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
-    return "redis";
-  }
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
-    return "blob";
-  }
-  return "memory";
 }
 
 export function getConfiguredAdminKey(): string | null {
@@ -74,71 +65,14 @@ export function parseDeviceLabel(userAgent: string | null | undefined): string {
   return "Browser";
 }
 
-async function readFromRedis(): Promise<AccessRegistry | null> {
-  const url = process.env.UPSTASH_REDIS_REST_URL!;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN!;
-  const res = await fetch(`${url}/get/${encodeURIComponent(REDIS_REGISTRY_KEY)}`, {
-    headers: { Authorization: `Bearer ${token}` },
-    cache: "no-store",
-  });
-  if (!res.ok) return null;
-  const data = (await res.json()) as { result?: string | null };
-  if (!data.result) return null;
-  return JSON.parse(data.result) as AccessRegistry;
-}
-
-async function writeToRedis(reg: AccessRegistry): Promise<void> {
-  const url = process.env.UPSTASH_REDIS_REST_URL!;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN!;
-  await fetch(`${url}/set/${encodeURIComponent(REDIS_REGISTRY_KEY)}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(JSON.stringify(reg)),
-  });
-}
-
-async function readFromBlob(): Promise<AccessRegistry | null> {
-  try {
-    const res = await blobGet(REGISTRY_BLOB_PATH, {
-      access: "private",
-      useCache: false,
-    });
-    if (!res || res.statusCode !== 200 || !res.stream) return null;
-    const text = await new Response(res.stream).text();
-    if (!text) return null;
-    return JSON.parse(text) as AccessRegistry;
-  } catch {
-    return null;
-  }
-}
-
-async function writeToBlob(reg: AccessRegistry): Promise<void> {
-  await blobPut(REGISTRY_BLOB_PATH, JSON.stringify(reg), {
-    access: "private",
-    addRandomSuffix: false,
-    allowOverwrite: true,
-    contentType: "application/json",
-  });
-}
-
 export async function loadAccessRegistry(): Promise<AccessRegistry> {
-  const backend = detectStorageBackend();
-  let loaded: AccessRegistry | null = null;
-
-  if (backend === "redis") {
-    loaded = await readFromRedis();
-  } else if (backend === "blob") {
-    loaded = await readFromBlob();
-  } else {
-    loaded = globalThis.__solicitschedRegistry ?? null;
-  }
+  const loaded = await readJsonKV<AccessRegistry>(REGISTRY_KV_OPTIONS);
 
   if (!loaded) {
     const init = defaultRegistry();
-    if (backend === "memory") globalThis.__solicitschedRegistry = init;
+    if (detectStorageBackend() === "memory") {
+      await writeJsonKV({ ...REGISTRY_KV_OPTIONS, value: init });
+    }
     return init;
   }
 
@@ -154,15 +88,10 @@ export async function saveAccessRegistry(reg: AccessRegistry): Promise<void> {
     ...reg,
     updatedAt: new Date().toISOString(),
   };
-  const backend = detectStorageBackend();
-
-  if (backend === "redis") {
-    await writeToRedis(updated);
-  } else if (backend === "blob") {
-    await writeToBlob(updated);
-  } else {
-    globalThis.__solicitschedRegistry = updated;
-  }
+  await writeJsonKV({
+    ...REGISTRY_KV_OPTIONS,
+    value: updated,
+  });
 }
 
 function normalizeRenterDailyCounter(renter: RenterRecord, today: string): RenterRecord {

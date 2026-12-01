@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   BarChart3,
+  Brain,
   Check,
   Copy,
   KeyRound,
@@ -49,6 +50,11 @@ export function AdminDashboardModal({
   const [summary, setSummary] = useState<AdminSummary | null>(null);
   const [backend, setBackend] = useState<string>("memory");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [rootLearning, setRootLearning] = useState<{
+    enabled: boolean;
+    totalCount: number;
+    totalContributions: number;
+  } | null>(null);
 
   // New renter form
   const [newName, setNewName] = useState("");
@@ -87,6 +93,19 @@ export function AdminDashboardModal({
       setSummary(json.summary ?? null);
       setBackend(json.storageBackend || "memory");
       setAuthenticated(true);
+
+      // Fetch shared root learning snapshot for owner metrics
+      const learnRes = await fetch("/api/learning", {
+        headers: { "x-admin-key": key },
+      });
+      if (learnRes.ok) {
+        const learnJson = (await learnRes.json()) as {
+          enabled: boolean;
+          totalCount: number;
+          totalContributions: number;
+        };
+        setRootLearning(learnJson);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load admin dashboard.");
     } finally {
@@ -390,6 +409,51 @@ export function AdminDashboardModal({
                     </span>
                     <p className="text-xl font-extrabold">{summary.totalSessions}</p>
                   </div>
+                </div>
+              )}
+
+              {/* Shared Root AI Learning Telemetry */}
+              {rootLearning && (
+                <div className="rounded-2xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/60 dark:bg-indigo-950/20 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <Brain className="w-5 h-5 text-indigo-600 shrink-0" />
+                    <div>
+                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                        Root Shared AI Learning: {rootLearning.totalCount} active rules ({rootLearning.totalContributions} renter/owner edits absorbed)
+                      </p>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                        {rootLearning.enabled
+                          ? "Active: Corrections made by renters automatically train your Root Gemini prompt without exposing private records."
+                          : "Paused: Renter corrections stay local until you re-enable Root learning."}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await fetch("/api/learning", {
+                        method: "PATCH",
+                        headers: {
+                          "Content-Type": "application/json",
+                          "x-admin-key": adminKey,
+                        },
+                        body: JSON.stringify({ enabled: !rootLearning.enabled }),
+                      });
+                      if (res.ok) {
+                        const updated = (await res.json()) as {
+                          enabled: boolean;
+                          totalCount: number;
+                          totalContributions: number;
+                        };
+                        setRootLearning(updated);
+                      }
+                    }}
+                    className={`tap-target rounded-xl px-3 py-1.5 text-xs font-bold text-white ${
+                      rootLearning.enabled ? "bg-indigo-600" : "bg-slate-600"
+                    }`}
+                  >
+                    {rootLearning.enabled ? "Auto-Learn: ON" : "Auto-Learn: OFF"}
+                  </button>
                 </div>
               )}
 
