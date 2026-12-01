@@ -39,7 +39,7 @@ export function detectStorageBackend(): "redis" | "blob" | "memory" {
 export function getConfiguredAdminKey(): string | null {
   const envKey = process.env.ADMIN_ACCESS_KEY?.trim();
   if (envKey) return envKey;
-  if (process.env.NODE_ENV !== "production" && process.env.VERCEL !== "1") {
+  if (process.env.VERCEL !== "1") {
     return "admin-dev";
   }
   return null;

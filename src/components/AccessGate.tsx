@@ -57,6 +57,9 @@ export function AccessGate({ children }: AccessGateProps) {
         body: JSON.stringify({ code: codeToSend, countSession }),
       });
       const json = (await res.json()) as AccessVerifyResponse;
+      if (json.valid && json.role === "admin" && codeToSend && !adminKey) {
+        saveStoredAdminKey(codeToSend);
+      }
       setStatus(json);
     } catch {
       // Allow graceful offline fallback only if already verified previously
