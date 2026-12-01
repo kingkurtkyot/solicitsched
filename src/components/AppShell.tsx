@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   Archive,
   AlertTriangle,
+  Bell,
   Bookmark,
   Brain,
   Calendar as CalendarIcon,
@@ -28,6 +29,7 @@ import { ExportModal } from "@/components/ExportModal";
 import { GroupsView } from "@/components/GroupsView";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { LearningView } from "@/components/LearningView";
+import { NotificationsModal } from "@/components/NotificationsModal";
 import { RecordDetailModal } from "@/components/RecordDetailModal";
 import { RecordForm } from "@/components/RecordForm";
 import { RescanDiffModal } from "@/components/RescanDiffModal";
@@ -75,6 +77,19 @@ import {
 } from "@/lib/filters";
 import { pickGroupColor } from "@/lib/fuzzy";
 import { collectCorrectionsFromDiff } from "@/lib/learning";
+import {
+  dismissAlertKey,
+  evaluateDueAlerts,
+  loadDismissedAlertKeys,
+  loadFiredAlertKeys,
+  loadSnoozedAlerts,
+  markAlertsFired,
+  playAlertChime,
+  registerNotificationWorker,
+  sendBrowserNotification,
+  snoozeAlertKey,
+  type ReminderAlert,
+} from "@/lib/notifications";
 import type { AccessVerifyResponse } from "@/types/access";
 import type {
   Correction,
@@ -154,6 +169,8 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
   const [creatingBlank, setCreatingBlank] = useState(false);
   const [rescanRecord, setRescanRecord] = useState<SolicitRecord | null>(null);
   const [viewerImageTarget, setViewerImageTarget] = useState<SolicitRecord | null>(null);
+  const [showNotificationsModal, setShowNotificationsModal] = useState(false);
+  const [alerts, setAlerts] = useState<ReminderAlert[]>([]);
   const [exportTarget, setExportTarget] = useState<{
     records: SolicitRecord[];
     title?: string;
@@ -265,6 +282,65 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
     }, 0);
     return () => clearTimeout(timer);
   }, [reloadAllData, refreshModels]);
+
+  // Register PWA notification worker & evaluate reminders on load / focus / 30s interval
+  const evaluateAndDispatchAlerts = useCallback(
+    async (dispatchOSAlerts: boolean) => {
+      const { alerts: activeAlerts, newlyTriggered } = evaluateDueAlerts({
+        records,
+        settings,
+        firedKeys: loadFiredAlertKeys(),
+        dismissedKeys: loadDismissedAlertKeys(),
+        snoozedUntil: loadSnoozedAlerts(),
+      });
+      setAlerts(activeAlerts);
+
+      if (
+        dispatchOSAlerts &&
+        settings.notificationsEnabled &&
+        newlyTriggered.length > 0
+      ) {
+        markAlertsFired(newlyTriggered.map((a) => a.alertKey));
+        if (settings.notificationSound) {
+          playAlertChime();
+        }
+        const first = newlyTriggered[0];
+        showUndo(
+          newlyTriggered.length === 1
+            ? `Reminder: ${first.title} (${first.subtitle})`
+            : `${newlyTriggered.length} reminders need your attention`,
+          async () => {
+            setShowNotificationsModal(true);
+          }
+        );
+        for (const item of newlyTriggered.slice(0, 3)) {
+          await sendBrowserNotification({
+            title: item.title,
+            body: item.subtitle,
+            tag: item.alertKey,
+          });
+        }
+      }
+    },
+    [records, settings, showUndo]
+  );
+
+  useEffect(() => {
+    void registerNotificationWorker();
+    const initialTimer = setTimeout(() => {
+      void evaluateAndDispatchAlerts(true);
+    }, 800);
+    const interval = setInterval(() => {
+      void evaluateAndDispatchAlerts(true);
+    }, 30000);
+    const onFocus = () => void evaluateAndDispatchAlerts(true);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [evaluateAndDispatchAlerts]);
 
   // Evaluate auto-archive periodically (every 60s, no server cron)
   useEffect(() => {
@@ -729,6 +805,19 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
           </div>
 
           <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowNotificationsModal(true)}
+              className="tap-target relative inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 px-2.5 text-xs font-semibold"
+              aria-label="Notifications and reminders"
+            >
+              <Bell className="w-4 h-4 text-slate-700 dark:text-slate-200" />
+              {alerts.length > 0 && (
+                <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center">
+                  {alerts.length}
+                </span>
+              )}
+            </button>
             {onOpenAdmin && access?.role === "admin" && (
               <button
                 type="button"
@@ -1860,6 +1949,23 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
           fallbackImageId={viewerImageTarget.thumbId}
           title={viewerImageTarget.title}
           onClose={() => setViewerImageTarget(null)}
+        />
+      )}
+
+      {showNotificationsModal && (
+        <NotificationsModal
+          alerts={alerts}
+          soundEnabled={settings.notificationSound}
+          onOpenRecord={(r) => setDetailRecord(r)}
+          onSnooze={(key, mins) => {
+            snoozeAlertKey(key, mins);
+            void evaluateAndDispatchAlerts(false);
+          }}
+          onDismiss={(key) => {
+            dismissAlertKey(key);
+            void evaluateAndDispatchAlerts(false);
+          }}
+          onClose={() => setShowNotificationsModal(false)}
         />
       )}
 

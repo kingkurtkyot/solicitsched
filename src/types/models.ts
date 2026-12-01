@@ -138,6 +138,9 @@ export interface Settings {
   imageMaxSize: number;
   imageQuality: number;
   aiEconomyMode: boolean;
+  notificationsEnabled: boolean;
+  notificationSound: boolean;
+  reminderMinutesBefore: number[];
   autoArchive: boolean;
   autoArchiveGraceDays: number;
   solicitFolderBasis: SolicitFolderBasis;

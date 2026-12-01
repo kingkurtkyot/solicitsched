@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
+  Bell,
   CheckCircle2,
   Database,
   Download,
@@ -29,6 +30,12 @@ import {
   saveApiKey,
 } from "@/lib/db";
 import { shareOrDownloadBlob } from "@/lib/exportEngine";
+import {
+  getNotificationPermissionState,
+  playAlertChime,
+  requestBrowserNotificationPermission,
+  sendBrowserNotification,
+} from "@/lib/notifications";
 import type { AccessVerifyResponse } from "@/types/access";
 import type {
   BackupPayload,
@@ -527,6 +534,111 @@ export function SettingsView({
               </select>
             </div>
           )}
+        </div>
+
+        {/* Web & Phone Notification Alerts */}
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Bell className="w-4 h-4 text-blue-600" />
+              <span className="text-sm font-semibold">Web &amp; PWA Notification Alerts</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await requestBrowserNotificationPermission();
+                  setBackupMessage(
+                    res === "granted"
+                      ? "Browser notifications enabled!"
+                      : `Notification permission: ${res}`
+                  );
+                }}
+                className="rounded-xl bg-blue-600 text-white px-3 py-1.5 text-xs font-semibold"
+              >
+                {getNotificationPermissionState() === "granted"
+                  ? "Alerts Enabled"
+                  : "Enable Browser Alerts"}
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (settings.notificationSound) playAlertChime();
+                  await sendBrowserNotification({
+                    title: "SolicitSched Reminder Test",
+                    body: "Your event and deadline alerts are active!",
+                    tag: "solicitsched-settings-test",
+                  });
+                }}
+                className="rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold"
+              >
+                Test Alert
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-4 text-xs font-medium">
+            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.notificationsEnabled}
+                onChange={(e) =>
+                  onUpdateSettings({ notificationsEnabled: e.target.checked })
+                }
+                className="rounded"
+              />
+              Enable automatic reminders
+            </label>
+            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.notificationSound}
+                onChange={(e) =>
+                  onUpdateSettings({ notificationSound: e.target.checked })
+                }
+                className="rounded"
+              />
+              Play alert sound chime
+            </label>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-xs font-semibold text-slate-500 block">
+              Remind me before scheduled events:
+            </span>
+            <div className="flex flex-wrap gap-2 text-xs">
+              {[
+                { mins: 15, label: "15 min" },
+                { mins: 60, label: "1 hr" },
+                { mins: 120, label: "2 hrs" },
+                { mins: 1440, label: "1 day" },
+              ].map((opt) => {
+                const active = (settings.reminderMinutesBefore || []).includes(opt.mins);
+                return (
+                  <button
+                    key={opt.mins}
+                    type="button"
+                    onClick={() => {
+                      const curr = settings.reminderMinutesBefore || [];
+                      const next = active
+                        ? curr.filter((m) => m !== opt.mins)
+                        : [...curr, opt.mins].sort((a, b) => b - a);
+                      onUpdateSettings({
+                        reminderMinutesBefore: next.length > 0 ? next : [15],
+                      });
+                    }}
+                    className={`rounded-full px-3 py-1 font-semibold border ${
+                      active
+                        ? "bg-blue-600 text-white border-blue-600"
+                        : "border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
         {/* Export defaults */}
