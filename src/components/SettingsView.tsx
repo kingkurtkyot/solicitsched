@@ -315,7 +315,7 @@ export function SettingsView({
             Gemini API Key (stored only in your browser&apos;s localStorage)
           </label>
           <div className="flex flex-wrap gap-2">
-            <div className="relative flex-1 min-w-[220px]">
+            <div className="relative w-full sm:w-auto flex-1 min-w-0">
               <input
                 type={showKey ? "text" : "password"}
                 value={apiKey}

@@ -196,9 +196,9 @@ export function ExportModal({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4">
           {/* Streamlined 2-Mode Switcher */}
-          <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
             <button
               type="button"
               onClick={() => {
@@ -211,8 +211,8 @@ export function ExportModal({
                   : "text-slate-600 dark:text-slate-300"
               }`}
             >
-              <Smartphone className="w-4 h-4" />
-              Mobile Share Card (PNG)
+              <Smartphone className="w-4 h-4 shrink-0" />
+              <span>Mobile Share Card (PNG)</span>
             </button>
             <button
               type="button"
@@ -226,8 +226,8 @@ export function ExportModal({
                   : "text-slate-600 dark:text-slate-300"
               }`}
             >
-              <FileText className="w-4 h-4" />
-              Print / Multi-Page PDF
+              <FileText className="w-4 h-4 shrink-0" />
+              <span>Print / Multi-Page PDF</span>
             </button>
           </div>
 
@@ -402,7 +402,7 @@ export function ExportModal({
                   {exportMode === "mobile" ? "share card(s)" : "page(s)"}
                 </span>
 
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2 w-full sm:w-auto">
                   {result.pdfBlob && (
                     <>
                       {canShareFiles && (
@@ -415,9 +415,9 @@ export function ExportModal({
                               true
                             )
                           }
-                          className="tap-target inline-flex items-center gap-1.5 rounded-xl bg-blue-600 text-white px-4 py-2 text-xs font-bold"
+                          className="tap-target flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5 rounded-xl bg-blue-600 text-white px-4 py-2 text-xs font-bold"
                         >
-                          <Share2 className="w-4 h-4" />
+                          <Share2 className="w-4 h-4 shrink-0" />
                           Share PDF
                         </button>
                       )}
@@ -430,9 +430,9 @@ export function ExportModal({
                             false
                           )
                         }
-                        className="tap-target inline-flex items-center gap-1.5 rounded-xl bg-slate-800 text-white px-4 py-2 text-xs font-bold"
+                        className="tap-target flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5 rounded-xl bg-slate-800 text-white px-4 py-2 text-xs font-bold"
                       >
-                        <Download className="w-4 h-4" />
+                        <Download className="w-4 h-4 shrink-0" />
                         Save PDF
                       </button>
                     </>
@@ -443,9 +443,9 @@ export function ExportModal({
                       <button
                         type="button"
                         onClick={() => void handleShareAllPngs()}
-                        className="tap-target inline-flex items-center gap-1.5 rounded-xl bg-blue-600 text-white px-4 py-2 text-xs font-bold"
+                        className="tap-target flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5 rounded-xl bg-blue-600 text-white px-4 py-2 text-xs font-bold"
                       >
-                        <Share2 className="w-4 h-4" />
+                        <Share2 className="w-4 h-4 shrink-0" />
                         {canShareFiles
                           ? `Share ${result.pngBlobs.length} Image${
                               result.pngBlobs.length > 1 ? "s" : ""
@@ -463,9 +463,9 @@ export function ExportModal({
                               false
                             )
                           }
-                          className="tap-target inline-flex items-center gap-1.5 rounded-xl bg-slate-800 text-white px-4 py-2 text-xs font-bold"
+                          className="tap-target flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5 rounded-xl bg-slate-800 text-white px-4 py-2 text-xs font-bold"
                         >
-                          <Download className="w-4 h-4" />
+                          <Download className="w-4 h-4 shrink-0" />
                           ZIP ({result.pageCount})
                         </button>
                       )}
@@ -480,9 +480,9 @@ export function ExportModal({
                               false
                             )
                           }
-                          className="tap-target inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-semibold"
+                          className="tap-target flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-semibold"
                         >
-                          <Download className="w-3.5 h-3.5" />
+                          <Download className="w-3.5 h-3.5 shrink-0" />
                           Save PNG
                         </button>
                       )}
@@ -492,14 +492,14 @@ export function ExportModal({
               </div>
 
               <div
-                className={`grid gap-4 bg-slate-100 dark:bg-slate-950 p-3 rounded-xl border border-slate-200 dark:border-slate-800 ${
+                className={`grid gap-4 bg-slate-100 dark:bg-slate-950 p-2.5 sm:p-3 rounded-xl border border-slate-200 dark:border-slate-800 ${
                   exportMode === "mobile" && result.previewDataUrls.length === 1
                     ? "grid-cols-1 max-w-md mx-auto"
                     : "grid-cols-1 md:grid-cols-2"
                 }`}
               >
                 {result.previewDataUrls.map((url, idx) => (
-                  <div key={idx} className="space-y-1.5">
+                  <div key={idx} className="space-y-1.5 min-w-0">
                     <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
                       <span>
                         {exportMode === "mobile" ? `Card ${idx + 1}` : `Page ${idx + 1}`} of{" "}
@@ -524,7 +524,7 @@ export function ExportModal({
                     <img
                       src={url}
                       alt={`Export preview ${idx + 1}`}
-                      className="w-full rounded-xl border border-slate-300 bg-white shadow-sm"
+                      className="w-full h-auto rounded-xl border border-slate-300 bg-white shadow-sm block"
                     />
                   </div>
                 ))}

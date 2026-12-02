@@ -49,19 +49,63 @@ function escapeHtml(text: string): string {
     .replace(/'/g, "&#39;");
 }
 
+function splitLongTextChunks(text: string, maxChars = 360): string[] {
+  const normalized = text.trim();
+  if (normalized.length <= maxChars) return [normalized];
+
+  const chunks: string[] = [];
+  const paragraphs = normalized.split(/\n+/);
+  let current = "";
+
+  const flushCurrent = () => {
+    if (current.trim()) {
+      chunks.push(current.trim());
+      current = "";
+    }
+  };
+
+  for (const para of paragraphs) {
+    if (para.length <= maxChars) {
+      if (current && current.length + para.length + 1 > maxChars) {
+        flushCurrent();
+      }
+      current = current ? `${current}\n${para}` : para;
+      continue;
+    }
+    // Split very long single paragraphs on word boundaries
+    const words = para.split(/\s+/);
+    for (const w of words) {
+      if (current && current.length + w.length + 1 > maxChars) {
+        flushCurrent();
+      }
+      current = current ? `${current} ${w}` : w;
+    }
+    flushCurrent();
+  }
+  flushCurrent();
+  return chunks.length > 0 ? chunks : [normalized];
+}
+
 function buildSectionBlocks(
   record: SolicitRecord,
   dateFormat: DateFormatPref
 ): Array<{ id: string; html: string }> {
   const sections: Array<{ id: string; html: string }> = [];
+  const wrapStyle = "min-width:0;overflow-wrap:break-word;word-break:normal;";
 
   if (record.summary) {
-    sections.push({
-      id: "summary",
-      html: `<div data-sec="summary" style="min-width:0;overflow-wrap:anywhere;word-break:break-word;font-size:12.5px;line-height:1.45;color:#1e293b;">
-        <span style="font-weight:700;color:#475569;text-transform:uppercase;font-size:10px;letter-spacing:0.04em;display:block;margin-bottom:2px;">Summary</span>
-        ${escapeHtml(record.summary)}
-      </div>`,
+    const summaryChunks = splitLongTextChunks(record.summary, 420);
+    summaryChunks.forEach((chunk, idx) => {
+      sections.push({
+        id: idx === 0 ? "summary" : `summary_${idx}`,
+        html: `<div data-sec="${idx === 0 ? "summary" : `summary_${idx}`}" style="${wrapStyle}font-size:12.5px;line-height:1.45;color:#1e293b;">
+          ${
+            idx === 0
+              ? `<span style="font-weight:700;color:#475569;text-transform:uppercase;font-size:10px;letter-spacing:0.04em;display:block;margin-bottom:2px;">Summary</span>`
+              : ""
+          }${escapeHtml(chunk)}
+        </div>`,
+      });
     });
   }
 
@@ -69,21 +113,21 @@ function buildSectionBlocks(
   const metaItems: string[] = [];
   if (record.startISO) {
     metaItems.push(
-      `<div style="min-width:0;overflow-wrap:anywhere;"><strong>📅 Date & Time:</strong> ${escapeHtml(
+      `<div style="${wrapStyle}"><strong>📅 Date & Time:</strong> ${escapeHtml(
         formatDateTimeRange(record, dateFormat)
       )}</div>`
     );
   }
   if (record.rsvpDeadlineISO) {
     metaItems.push(
-      `<div style="min-width:0;overflow-wrap:anywhere;"><strong>⏳ Deadline / RSVP:</strong> ${escapeHtml(
+      `<div style="${wrapStyle}"><strong>⏳ Deadline / RSVP:</strong> ${escapeHtml(
         formatDateDisplay(record.rsvpDeadlineISO, dateFormat)
       )}</div>`
     );
   }
   if (record.recurrence) {
     metaItems.push(
-      `<div style="min-width:0;overflow-wrap:anywhere;"><strong>🔁 Recurrence:</strong> ${escapeHtml(
+      `<div style="${wrapStyle}"><strong>🔁 Recurrence:</strong> ${escapeHtml(
         record.recurrence
       )}</div>`
     );
@@ -91,14 +135,14 @@ function buildSectionBlocks(
   const locationParts = [record.venue, record.address, record.city].filter(Boolean);
   if (locationParts.length > 0) {
     metaItems.push(
-      `<div style="min-width:0;overflow-wrap:anywhere;"><strong>📍 Location:</strong> ${escapeHtml(
+      `<div style="${wrapStyle}"><strong>📍 Location:</strong> ${escapeHtml(
         locationParts.join(", ")
       )}</div>`
     );
   }
   if (record.mapLink) {
     metaItems.push(
-      `<div style="min-width:0;overflow-wrap:anywhere;"><strong>🗺️ Map:</strong> ${escapeHtml(
+      `<div style="${wrapStyle}overflow-wrap:anywhere;"><strong>🗺️ Map:</strong> ${escapeHtml(
         record.mapLink
       )}</div>`
     );
@@ -107,7 +151,7 @@ function buildSectionBlocks(
   if (metaItems.length > 0) {
     sections.push({
       id: "schedule_location",
-      html: `<div data-sec="schedule_location" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.4;color:#0f172a;">
+      html: `<div data-sec="schedule_location" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.4;color:#0f172a;">
         ${metaItems.join("")}
       </div>`,
     });
@@ -120,16 +164,16 @@ function buildSectionBlocks(
       if (c.role) bits.push(`(${c.role})`);
       if (c.phone) bits.push(`📞 ${c.phone}`);
       if (c.email) bits.push(`✉️ ${c.email}`);
-      return `<div style="min-width:0;overflow-wrap:anywhere;">• ${escapeHtml(bits.join(" · "))}</div>`;
+      return `<div style="${wrapStyle}">• ${escapeHtml(bits.join(" · "))}</div>`;
     });
     if (record.website) {
       contactLines.push(
-        `<div style="min-width:0;overflow-wrap:anywhere;">🌐 ${escapeHtml(record.website)}</div>`
+        `<div style="min-width:0;overflow-wrap:anywhere;word-break:normal;">🌐 ${escapeHtml(record.website)}</div>`
       );
     }
     if (record.socialLinks.length > 0) {
       contactLines.push(
-        `<div style="min-width:0;overflow-wrap:anywhere;">🔗 ${escapeHtml(
+        `<div style="min-width:0;overflow-wrap:anywhere;word-break:normal;">🔗 ${escapeHtml(
           record.socialLinks.join(" | ")
         )}</div>`
       );
@@ -137,7 +181,7 @@ function buildSectionBlocks(
 
     sections.push({
       id: "contacts",
-      html: `<div data-sec="contacts" style="min-width:0;overflow-wrap:anywhere;word-break:break-word;font-size:12px;line-height:1.45;color:#1e293b;">
+      html: `<div data-sec="contacts" style="${wrapStyle}font-size:12px;line-height:1.45;color:#1e293b;">
         <span style="font-weight:700;color:#475569;text-transform:uppercase;font-size:10px;letter-spacing:0.04em;display:block;margin-bottom:2px;">Contacts & Links</span>
         ${contactLines.join("")}
       </div>`,
@@ -171,7 +215,7 @@ function buildSectionBlocks(
   if (detailItems.length > 0) {
     sections.push({
       id: "logistics",
-      html: `<div data-sec="logistics" style="display:flex;flex-direction:column;gap:4px;min-width:0;overflow-wrap:anywhere;word-break:break-word;font-size:12px;line-height:1.45;color:#1e293b;">
+      html: `<div data-sec="logistics" style="display:flex;flex-direction:column;gap:4px;${wrapStyle}font-size:12px;line-height:1.45;color:#1e293b;">
         ${detailItems.join("")}
       </div>`,
     });
@@ -184,7 +228,7 @@ function buildSectionBlocks(
         ${record.topics
           .map(
             (t) =>
-              `<span style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:999px;padding:2px 8px;font-size:10.5px;font-weight:600;max-width:100%;overflow-wrap:anywhere;">#${escapeHtml(
+              `<span style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:999px;padding:2px 8px;font-size:10.5px;font-weight:600;max-width:100%;overflow-wrap:break-word;word-break:normal;">#${escapeHtml(
                 t
               )}</span>`
           )
@@ -194,24 +238,36 @@ function buildSectionBlocks(
   }
 
   if (record.agenda) {
-    sections.push({
-      id: "agenda",
-      html: `<div data-sec="agenda" style="min-width:0;overflow-wrap:anywhere;word-break:break-word;font-size:12px;line-height:1.45;color:#1e293b;white-space:pre-wrap;">
-        <span style="font-weight:700;color:#475569;text-transform:uppercase;font-size:10px;letter-spacing:0.04em;display:block;margin-bottom:2px;">Agenda / Program</span>${escapeHtml(
-          record.agenda
-        )}
-      </div>`,
+    const agendaChunks = splitLongTextChunks(record.agenda, 420);
+    agendaChunks.forEach((chunk, idx) => {
+      const secId = idx === 0 ? "agenda" : `agenda_${idx}`;
+      sections.push({
+        id: secId,
+        html: `<div data-sec="${secId}" style="${wrapStyle}font-size:12px;line-height:1.45;color:#1e293b;white-space:pre-wrap;">
+          ${
+            idx === 0
+              ? `<span style="font-weight:700;color:#475569;text-transform:uppercase;font-size:10px;letter-spacing:0.04em;display:block;margin-bottom:2px;">Agenda / Program</span>`
+              : ""
+          }${escapeHtml(chunk)}
+        </div>`,
+      });
     });
   }
 
   if (record.notes) {
-    sections.push({
-      id: "notes",
-      html: `<div data-sec="notes" style="min-width:0;overflow-wrap:anywhere;word-break:break-word;font-size:12px;line-height:1.45;color:#334155;white-space:pre-wrap;">
-        <span style="font-weight:700;color:#475569;text-transform:uppercase;font-size:10px;letter-spacing:0.04em;display:block;margin-bottom:2px;">Notes</span>${escapeHtml(
-          record.notes
-        )}
-      </div>`,
+    const notesChunks = splitLongTextChunks(record.notes, 420);
+    notesChunks.forEach((chunk, idx) => {
+      const secId = idx === 0 ? "notes" : `notes_${idx}`;
+      sections.push({
+        id: secId,
+        html: `<div data-sec="${secId}" style="${wrapStyle}font-size:12px;line-height:1.45;color:#334155;white-space:pre-wrap;">
+          ${
+            idx === 0
+              ? `<span style="font-weight:700;color:#475569;text-transform:uppercase;font-size:10px;letter-spacing:0.04em;display:block;margin-bottom:2px;">Notes</span>`
+              : ""
+          }${escapeHtml(chunk)}
+        </div>`,
+      });
     });
   }
 
@@ -278,16 +334,16 @@ function buildCardHtml(params: {
 
     return `
       <div data-card-root="${record.id}" style="border:1px solid #cbd5e1;border-left:5px solid ${accent};border-radius:10px;background:#ffffff;padding:10px 12px;display:grid;grid-template-columns:${
-      showCompactThumb ? "68px minmax(0,1fr)" : "minmax(0,1fr)"
+      showCompactThumb ? "72px minmax(0,1fr)" : "minmax(0,1fr)"
     };gap:10px;box-sizing:border-box;width:100%;">
         ${
           showCompactThumb && thumbDataUrl
-            ? `<div style="width:68px;min-width:0;"><img src="${thumbDataUrl}" alt="" style="width:68px;height:68px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;display:block;" /></div>`
+            ? `<div style="width:72px;height:72px;min-width:0;background:#f8fafc;border-radius:6px;border:1px solid #e2e8f0;padding:2px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;"><img src="${thumbDataUrl}" alt="" style="max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block;" /></div>`
             : ""
         }
         <div style="min-width:0;display:flex;flex-direction:column;gap:4px;">
           <div data-card-header style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;min-width:0;">
-            <div style="min-width:0;overflow-wrap:anywhere;">
+            <div style="min-width:0;overflow-wrap:break-word;word-break:normal;">
               <div style="font-size:14px;font-weight:700;color:#0f172a;line-height:1.25;">${escapeHtml(
                 record.title
               )}${continued ? ' <span style="color:#64748b;font-weight:500;">(continued)</span>' : ""}</div>
@@ -302,7 +358,7 @@ function buildCardHtml(params: {
           ${visibleBits
             .map(
               (b) =>
-                `<div data-sec="${b.id}" style="min-width:0;overflow-wrap:anywhere;word-break:break-word;font-size:11.5px;line-height:1.38;color:#334155;">${escapeHtml(
+                `<div data-sec="${b.id}" style="min-width:0;overflow-wrap:break-word;word-break:normal;font-size:11.5px;line-height:1.38;color:#334155;">${escapeHtml(
                   b.text
                 )}</div>`
             )
@@ -322,7 +378,7 @@ function buildCardHtml(params: {
   return `
     <div data-card-root="${record.id}" style="border:1px solid #cbd5e1;border-top:4px solid ${accent};border-radius:12px;background:#ffffff;padding:14px 16px;display:flex;flex-direction:column;gap:10px;box-sizing:border-box;width:100%;">
       <div data-card-header style="display:grid;grid-template-columns:${
-        showThumb ? "minmax(0,1fr) 96px" : "minmax(0,1fr)"
+        showThumb ? "minmax(0,1fr) 104px" : "minmax(0,1fr)"
       };gap:12px;align-items:start;min-width:0;">
         <div style="min-width:0;display:flex;flex-direction:column;gap:4px;">
           <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
@@ -340,20 +396,20 @@ function buildCardHtml(params: {
               statusLabel
             )}</span>
           </div>
-          <div style="font-size:16.5px;font-weight:800;color:#0f172a;line-height:1.25;overflow-wrap:anywhere;word-break:break-word;">
+          <div style="font-size:16.5px;font-weight:800;color:#0f172a;line-height:1.25;overflow-wrap:break-word;word-break:normal;">
             ${escapeHtml(record.title)}${
     continued
       ? ' <span style="font-size:13px;font-weight:600;color:#64748b;">(continued)</span>'
       : ""
   }
           </div>
-          <div style="font-size:12.5px;font-weight:700;color:${accent};overflow-wrap:anywhere;">
+          <div style="font-size:12.5px;font-weight:700;color:${accent};overflow-wrap:break-word;word-break:normal;">
             Organized by: ${escapeHtml(orgName)}
           </div>
         </div>
         ${
           showThumb && thumbDataUrl
-            ? `<div style="width:96px;min-width:0;"><img src="${thumbDataUrl}" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;display:block;" /></div>`
+            ? `<div style="width:104px;height:104px;min-width:0;background:#f8fafc;border-radius:8px;border:1px solid #cbd5e1;padding:3px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;"><img src="${thumbDataUrl}" alt="" style="max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block;" /></div>`
             : ""
         }
       </div>
@@ -435,18 +491,17 @@ function buildPageShell(params: {
   const page = document.createElement("div");
   page.style.width = `${params.paperWidthPx}px`;
   page.style.minHeight = `${params.paperHeightPx}px`;
-  page.style.height = `${params.paperHeightPx}px`;
   page.style.padding = `${params.paddingPx}px`;
   page.style.boxSizing = "border-box";
   page.style.background = "#ffffff";
   page.style.display = "flex";
   page.style.flexDirection = "column";
   page.style.justifyContent = "space-between";
-  page.style.overflow = "hidden";
+  page.style.overflow = "visible";
 
   page.innerHTML = `
-    <div style="height:${params.headerHeightPx}px;border-bottom:2px solid #e2e8f0;display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:10px;box-sizing:border-box;gap:12px;">
-      <div style="min-width:0;overflow-wrap:anywhere;">
+    <div style="min-height:${params.headerHeightPx}px;border-bottom:2px solid #e2e8f0;display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:10px;box-sizing:border-box;gap:12px;">
+      <div style="min-width:0;overflow-wrap:break-word;word-break:normal;">
         <div style="font-size:18px;font-weight:800;color:#0f172a;line-height:1.2;">${escapeHtml(
           params.title
         )}</div>
@@ -462,8 +517,8 @@ function buildPageShell(params: {
       ${params.cardsHtml.join("")}
     </div>
     <div style="height:${params.footerHeightPx}px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#64748b;">
-      <span>${escapeHtml(params.title)}</span>
-      <span>Page ${params.pageNumber} of ${params.totalPages}</span>
+      <span style="overflow-wrap:break-word;word-break:normal;">${escapeHtml(params.title)}</span>
+      <span style="flex-shrink:0;">Page ${params.pageNumber} of ${params.totalPages}</span>
     </div>
   `;
 
@@ -479,7 +534,7 @@ export async function generateExport(params: {
   const { records, groupsById, options, onProgress } = params;
   const paper = PAPER_SPECS[options.paperSize];
   const bodyWidth = paper.widthPx - paper.paddingPx * 2;
-  const usableBodyHeight = getUsableBodyHeight(paper) - 24; // minus inner padding
+  const usableBodyHeight = getUsableBodyHeight(paper) - 36; // padding + safety buffer against clipping
 
   // Sort records chronologically for calendar layout
   const orderedRecords =
@@ -616,7 +671,16 @@ export async function generateExport(params: {
         if (pdf) {
           if (i > 0) pdf.addPage(options.paperSize, "portrait");
           const imgData = canvas.toDataURL("image/jpeg", 0.92);
-          pdf.addImage(imgData, "JPEG", 0, 0, paper.widthPt, paper.heightPt);
+          // Scale proportionally if page slightly exceeded paper height so text is never sliced
+          const rawRatio = canvas.height / canvas.width;
+          const paperRatio = paper.heightPt / paper.widthPt;
+          if (rawRatio > paperRatio) {
+            const fitWidth = paper.heightPt / rawRatio;
+            const xOffset = (paper.widthPt - fitWidth) / 2;
+            pdf.addImage(imgData, "JPEG", xOffset, 0, fitWidth, paper.heightPt);
+          } else {
+            pdf.addImage(imgData, "JPEG", 0, 0, paper.widthPt, paper.widthPt * rawRatio);
+          }
         } else {
           const blob = await new Promise<Blob>((resolve, reject) => {
             canvas.toBlob(
@@ -913,18 +977,15 @@ export async function generateMobileShareCards(params: {
             ${escapeHtml(bannerText)}
           </div>
 
-          <div style="display:grid;grid-template-columns:${
-            thumbDataUrl ? "minmax(0,1fr) 84px" : "minmax(0,1fr)"
-          };gap:12px;align-items:start;">
-            <div style="font-size:20px;font-weight:800;color:#0f172a;line-height:1.25;overflow-wrap:anywhere;word-break:break-word;">
-              ${escapeHtml(r.title)}
-            </div>
-            ${
-              thumbDataUrl
-                ? `<img src="${thumbDataUrl}" alt="" style="width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid #cbd5e1;display:block;" />`
-                : ""
-            }
+          <div style="font-size:20px;font-weight:800;color:#0f172a;line-height:1.25;overflow-wrap:break-word;word-break:normal;">
+            ${escapeHtml(r.title)}
           </div>
+
+          ${
+            thumbDataUrl
+              ? `<div style="background:#f8fafc;border-radius:12px;border:1px solid #cbd5e1;padding:6px;display:flex;justify-content:center;align-items:center;"><img src="${thumbDataUrl}" alt="" style="max-width:100%;max-height:220px;width:auto;height:auto;object-fit:contain;border-radius:8px;display:block;" /></div>`
+              : ""
+          }
 
           <div style="display:flex;flex-direction:column;gap:9px;min-width:0;">
             ${rows
@@ -932,7 +993,7 @@ export async function generateMobileShareCards(params: {
                 (row) => `
               <div style="display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;align-items:start;font-size:13.5px;line-height:1.45;color:#1e293b;">
                 <span style="font-size:14px;line-height:1.3;">${row.icon}</span>
-                <div style="min-width:0;overflow-wrap:anywhere;word-break:break-word;white-space:pre-wrap;"><span style="color:#64748b;font-weight:600;">${escapeHtml(
+                <div style="min-width:0;overflow-wrap:break-word;word-break:normal;white-space:pre-wrap;"><span style="color:#64748b;font-weight:600;">${escapeHtml(
                   row.label
                 )}:</span> <span style="color:#0f172a;font-weight:500;">${escapeHtml(
                   row.value
@@ -943,13 +1004,13 @@ export async function generateMobileShareCards(params: {
               .join("")}
           </div>
 
-          <div style="border-top:1px solid #e2e8f0;padding-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;color:#94a3b8;">
-            <span style="font-weight:600;color:#64748b;overflow-wrap:anywhere;">${escapeHtml(
+          <div style="border-top:1px solid #e2e8f0;padding-top:10px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;color:#94a3b8;">
+            <span style="font-weight:600;color:#64748b;overflow-wrap:break-word;word-break:normal;">${escapeHtml(
               orgName
             )}</span>
             ${
               tagRight
-                ? `<span style="overflow-wrap:anywhere;">${escapeHtml(tagRight)}</span>`
+                ? `<span style="overflow-wrap:break-word;word-break:normal;">${escapeHtml(tagRight)}</span>`
                 : ""
             }
           </div>

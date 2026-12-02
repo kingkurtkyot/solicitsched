@@ -307,7 +307,7 @@ export function AdminDashboardModal({
             <>
               {/* Top Controls & Lock Mode */}
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 p-3.5">
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                   <button
                     type="button"
                     onClick={handleToggleLock}
@@ -529,6 +529,44 @@ export function AdminDashboardModal({
                   </div>
                 </div>
 
+                {newAllowAI && (
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-2.5 space-y-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300 block">
+                      Renter AI API Key Source
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setNewAllowFallbackAI(false)}
+                        className={`text-left rounded-xl border px-3 py-2 transition ${
+                          !newAllowFallbackAI
+                            ? "border-blue-600 bg-blue-50 dark:bg-blue-950/50 text-blue-900 dark:text-blue-100 ring-1 ring-blue-500"
+                            : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300"
+                        }`}
+                      >
+                        <strong className="block">Must Create Own Free Gemini Key</strong>
+                        <span className="text-[11px] opacity-80">
+                          Protects your quota · Shows 4-step guide
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setNewAllowFallbackAI(true)}
+                        className={`text-left rounded-xl border px-3 py-2 transition ${
+                          newAllowFallbackAI
+                            ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-100 ring-1 ring-emerald-500"
+                            : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300"
+                        }`}
+                      >
+                        <strong className="block">Allow Owner&apos;s Fallback AI</strong>
+                        <span className="text-[11px] opacity-80">
+                          Connects directly to your GEMINI_API_KEY
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                   <div className="flex flex-wrap gap-4 text-xs font-medium">
                     <label className="inline-flex items-center gap-1.5 cursor-pointer">
@@ -540,17 +578,6 @@ export function AdminDashboardModal({
                       />
                       Allow AI Scanning
                     </label>
-                    {newAllowAI && (
-                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={newAllowFallbackAI}
-                          onChange={(e) => setNewAllowFallbackAI(e.target.checked)}
-                          className="rounded"
-                        />
-                        Allow Owner&apos;s Fallback AI (unchecked = own free Gemini key required)
-                      </label>
-                    )}
                     <label className="inline-flex items-center gap-1.5 cursor-pointer">
                       <input
                         type="checkbox"
@@ -565,7 +592,7 @@ export function AdminDashboardModal({
                   <button
                     type="submit"
                     disabled={creating || !newName.trim()}
-                    className="tap-target rounded-xl bg-blue-600 text-white px-4 py-2 text-xs font-bold hover:bg-blue-700 disabled:opacity-50"
+                    className="tap-target w-full sm:w-auto rounded-xl bg-blue-600 text-white px-4 py-2 text-xs font-bold hover:bg-blue-700 disabled:opacity-50"
                   >
                     {creating ? "Creating..." : "Create Access Code"}
                   </button>
@@ -775,11 +802,11 @@ export function AdminDashboardModal({
 
       {/* Edit Renter Restrictions Modal */}
       {editingRenter && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-5 space-y-3 border border-slate-200 dark:border-slate-800 shadow-2xl">
-            <h3 className="font-bold text-base">Edit Renter: {editingRenter.name}</h3>
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
-              <div className="col-span-2">
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center sm:p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl max-w-md w-full max-h-[92dvh] overflow-y-auto p-4 sm:p-5 space-y-3 border border-slate-200 dark:border-slate-800 shadow-2xl safe-bottom">
+            <h3 className="font-bold text-base break-words">Edit Renter: {editingRenter.name}</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <div className="sm:col-span-2">
                 <label className="block font-semibold text-slate-500 mb-1">Name</label>
                 <input
                   type="text"

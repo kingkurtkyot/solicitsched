@@ -62,7 +62,7 @@ export function ThumbPreview({ imageId, alt, className = "", onClick }: ThumbPre
         className={`overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 focus:outline-none ${className}`}
         aria-label={`View full image for ${alt}`}
       >
-        <img src={url} alt={alt} className="w-full h-full object-cover" />
+        <img src={url} alt={alt} className="w-full h-full object-contain bg-slate-50 dark:bg-slate-800/80" />
       </button>
     );
   }
@@ -71,7 +71,7 @@ export function ThumbPreview({ imageId, alt, className = "", onClick }: ThumbPre
     <img
       src={url}
       alt={alt}
-      className={`object-cover rounded-lg border border-slate-200 dark:border-slate-700 ${className}`}
+      className={`object-contain bg-slate-50 dark:bg-slate-800/80 rounded-lg border border-slate-200 dark:border-slate-700 ${className}`}
     />
   );
 }

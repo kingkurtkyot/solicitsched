@@ -197,21 +197,21 @@ export function RecordDetailModal({
             </div>
           )}
 
-          {(record.venue || record.address || record.city || record.mapLink) && (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-1">
+              {(record.venue || record.address || record.city || record.mapLink) && (
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-1 min-w-0">
               <div className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
-                <MapPin className="w-4 h-4 text-blue-600" />
+                <MapPin className="w-4 h-4 text-blue-600 shrink-0" />
                 Location
               </div>
-              <p>{[record.venue, record.address, record.city].filter(Boolean).join(", ")}</p>
+              <p className="break-words">{[record.venue, record.address, record.city].filter(Boolean).join(", ")}</p>
               {record.mapLink && (
                 <a
                   href={record.mapLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-blue-600 underline text-xs font-medium"
+                  className="inline-flex items-center gap-1 text-blue-600 underline text-xs font-medium break-all"
                 >
-                  Open Map <ExternalLink className="w-3 h-3" />
+                  Open Map <ExternalLink className="w-3 h-3 shrink-0" />
                 </a>
               )}
             </div>

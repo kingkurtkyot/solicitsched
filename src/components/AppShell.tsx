@@ -833,25 +833,25 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0 pb-[calc(8.25rem+env(safe-area-inset-bottom,0px))] lg:pb-8">
         {/* Mobile Top Header */}
-        <header className="sticky top-0 z-20 safe-top bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 lg:hidden">
-            <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-black">
+        <header className="sticky top-0 z-20 safe-top bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 lg:hidden min-w-0">
+            <div className="w-8 h-8 shrink-0 rounded-lg bg-blue-600 text-white flex items-center justify-center font-black">
               S
             </div>
-            <span className="font-extrabold text-base">SolicitSched</span>
+            <span className="font-extrabold text-sm sm:text-base truncate">SolicitSched</span>
           </div>
 
-          <div className="hidden lg:block">
-            <h2 className="text-lg font-extrabold capitalize">
+          <div className="hidden lg:block min-w-0">
+            <h2 className="text-lg font-extrabold capitalize truncate">
               {tab === "home" ? "Records & Notices" : tab}
             </h2>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setShowNotificationsModal(true)}
-              className="tap-target relative inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 px-2.5 text-xs font-semibold"
+              className="tap-target relative inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 px-2 sm:px-2.5 text-xs font-semibold"
               aria-label="Notifications and reminders"
             >
               <Bell className="w-4 h-4 text-slate-700 dark:text-slate-200" />
@@ -865,7 +865,7 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
               <button
                 type="button"
                 onClick={onOpenAdmin}
-                className="lg:hidden tap-target inline-flex items-center gap-1 rounded-xl bg-slate-900 dark:bg-slate-800 text-white px-2.5 text-xs font-semibold"
+                className="lg:hidden tap-target inline-flex items-center justify-center gap-1 rounded-xl bg-slate-900 dark:bg-slate-800 text-white px-2 sm:px-2.5 text-xs font-semibold"
                 aria-label="Owner Admin Dashboard"
               >
                 <ShieldCheck className="w-4 h-4 text-blue-400" />
@@ -874,7 +874,7 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
             <button
               type="button"
               onClick={() => setTab("learning")}
-              className="lg:hidden tap-target inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 px-2.5 text-xs font-semibold"
+              className="lg:hidden tap-target inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 px-2 sm:px-2.5 text-xs font-semibold"
               aria-label="Learning rules"
             >
               <Brain className="w-4 h-4 text-blue-600" />
@@ -882,7 +882,7 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
             <button
               type="button"
               onClick={() => setTab("trash")}
-              className="lg:hidden tap-target inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 px-2.5 text-xs font-semibold"
+              className="lg:hidden tap-target inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 px-2 sm:px-2.5 text-xs font-semibold"
               aria-label="Trash"
             >
               <Trash2 className="w-4 h-4 text-slate-600 dark:text-slate-300" />
@@ -891,7 +891,8 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
             <button
               type="button"
               onClick={() => setCreatingBlank(true)}
-              className="tap-target inline-flex items-center gap-1 rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold"
+              className="tap-target inline-flex items-center justify-center gap-1 rounded-xl border border-slate-300 dark:border-slate-700 px-2.5 sm:px-3 py-1.5 text-xs font-semibold"
+              aria-label="Add blank record manually"
             >
               <Plus className="w-4 h-4" />
               <span className="hidden sm:inline">Manual Add</span>
@@ -899,7 +900,7 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
           </div>
         </header>
 
-        <main className="flex-1 p-3 sm:p-5 space-y-4 max-w-6xl w-full mx-auto">
+        <main className="flex-1 p-3 sm:p-5 space-y-4 max-w-6xl w-full mx-auto min-w-0">
           {storageError && (
             <div className="rounded-2xl border border-red-300 bg-red-50 dark:bg-red-950/40 p-4 text-sm text-red-700 dark:text-red-300 flex items-start gap-2">
               <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
@@ -914,7 +915,7 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
           {(tab === "home" || tab === "archive") && (
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 space-y-3">
               <div className="flex flex-wrap gap-2 items-center">
-                <div className="relative flex-1 min-w-[200px]">
+                <div className="relative w-full sm:w-auto flex-1 min-w-0">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="search"
@@ -1210,35 +1211,35 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
                 <div className="space-y-4">
                   {/* Quick Stats Bar */}
                   <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3">
-                      <span className="text-[11px] font-semibold text-slate-500 uppercase">
+                    <div className="min-w-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 sm:p-3">
+                      <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase block truncate">
                         This Week
                       </span>
-                      <p className="text-xl font-extrabold text-blue-600">
+                      <p className="text-lg sm:text-xl font-extrabold text-blue-600">
                         {quickStats.upcomingThisWeek}
                       </p>
                     </div>
-                    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3">
-                      <span className="text-[11px] font-semibold text-slate-500 uppercase">
+                    <div className="min-w-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 sm:p-3">
+                      <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase block truncate">
                         Total Active
                       </span>
-                      <p className="text-xl font-extrabold">{quickStats.totalActive}</p>
+                      <p className="text-lg sm:text-xl font-extrabold">{quickStats.totalActive}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() =>
                         setFilters((p) => ({ ...p, needsReview: !p.needsReview }))
                       }
-                      className={`text-left rounded-2xl border p-3 transition ${
+                      className={`min-w-0 text-left rounded-2xl border p-2.5 sm:p-3 transition ${
                         filters.needsReview
                           ? "border-amber-500 bg-amber-50 dark:bg-amber-950/30"
                           : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
                       }`}
                     >
-                      <span className="text-[11px] font-semibold text-slate-500 uppercase">
+                      <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase block truncate">
                         Needs Review
                       </span>
-                      <p className="text-xl font-extrabold text-amber-600">
+                      <p className="text-lg sm:text-xl font-extrabold text-amber-600">
                         {quickStats.needsReview}
                       </p>
                     </button>

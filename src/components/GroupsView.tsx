@@ -74,12 +74,12 @@ export function GroupsView({
           value={newGroupName}
           onChange={(e) => setNewGroupName(e.target.value)}
           placeholder="Add new organization, church, school, or sponsor group..."
-          className="flex-1 min-w-[200px] rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2.5 bg-white dark:bg-slate-950"
+          className="w-full sm:w-auto flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2.5 bg-white dark:bg-slate-950"
         />
         <button
           type="submit"
           disabled={!newGroupName.trim()}
-          className="tap-target inline-flex items-center gap-1.5 rounded-xl bg-blue-600 text-white px-4 py-2.5 text-sm font-semibold disabled:opacity-40"
+          className="tap-target w-full sm:w-auto justify-center inline-flex items-center gap-1.5 rounded-xl bg-blue-600 text-white px-4 py-2.5 text-sm font-semibold disabled:opacity-40"
         >
           <Plus className="w-4 h-4" />
           Add Group

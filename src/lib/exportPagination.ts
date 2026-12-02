@@ -125,9 +125,11 @@ export function paginateMeasuredCards(
       flushPage();
     }
 
-    // Split strictly at section boundaries
+    // Split strictly at section boundaries (accounting for card padding 28px + border 2px + gap 10px)
+    const CARD_CHROME_PX = 40;
+    const SEC_GAP_PX = 10;
     let sliceSections: string[] = [];
-    let sliceHeight = card.headerHeightPx + 16; // card header + padding
+    let sliceHeight = card.headerHeightPx + CARD_CHROME_PX;
     let isFirstSlice = true;
 
     const pushSlice = () => {
@@ -144,16 +146,18 @@ export function paginateMeasuredCards(
       });
       isFirstSlice = false;
       sliceSections = [];
-      sliceHeight = card.headerHeightPx + 16;
+      sliceHeight = card.headerHeightPx + CARD_CHROME_PX;
     };
 
     for (const sec of card.sections) {
-      const secCost = sec.heightPx + (sliceSections.length > 0 ? 8 : 0);
+      const gap = sliceSections.length > 0 ? SEC_GAP_PX : 0;
+      const secCost = sec.heightPx + gap;
       if (sliceSections.length > 0 && sliceHeight + secCost > usableHeightPx) {
         pushSlice();
       }
+      const postGap = sliceSections.length > 0 ? SEC_GAP_PX : 0;
       sliceSections.push(sec.id);
-      sliceHeight += sec.heightPx + (sliceSections.length > 1 ? 8 : 0);
+      sliceHeight += sec.heightPx + postGap;
     }
 
     if (sliceSections.length > 0) {
