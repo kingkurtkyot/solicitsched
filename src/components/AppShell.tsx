@@ -259,12 +259,16 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
     const key = apiKeyOverride !== undefined ? apiKeyOverride : loadApiKey();
     try {
       const res = await fetch("/api/models", {
-        headers: key ? { "x-gemini-api-key": key } : {},
+        headers: {
+          ...getAccessAuthHeaders(),
+          ...(key ? { "x-gemini-api-key": key } : {}),
+        },
       });
       const json = (await res.json()) as {
         models?: Array<{ id: string; displayName: string }>;
         error?: string;
         keyConfigured?: boolean;
+        fallbackBlocked?: boolean;
       };
       if (json.models && json.models.length > 0) {
         setAvailableModels(json.models);
@@ -275,7 +279,9 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
       if (!json.keyConfigured) {
         return {
           ok: false,
-          message: "No API key set yet. Enter your Gemini API key above or configure GEMINI_API_KEY.",
+          message: json.fallbackBlocked
+            ? "Your plan requires your own free Google Gemini API key. Follow the 4-step guide below to create and paste it."
+            : "No API key set yet. Enter your Gemini API key above or configure GEMINI_API_KEY.",
         };
       }
       return {
@@ -1923,6 +1929,8 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
           groups={groups}
           corrections={mergedCorrections}
           settings={settings}
+          access={access}
+          onApiKeySaved={() => void refreshModels()}
           onCreateGroup={handleCreateGroup}
           onSaveReviewedRecord={handleSaveReviewedRecord}
           onClose={() => setShowScanModal(false)}
@@ -2027,6 +2035,8 @@ export function AppShell({ access, onOpenAdmin, onSignOutAccess }: AppShellProps
           corrections={mergedCorrections}
           settings={settings}
           availableModels={availableModels}
+          access={access}
+          onApiKeySaved={() => void refreshModels()}
           onApply={async (updated, original) => {
             await putRecord(updated);
             setRecords((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));

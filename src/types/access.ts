@@ -18,6 +18,7 @@ export interface RenterRecord {
   active: boolean;
   expiresAt: string | null; // YYYY-MM-DD
   allowAI: boolean;
+  allowFallbackAI: boolean;
   allowExport: boolean;
   maxScansTotal: number | null;
   maxScansDaily: number | null;
@@ -34,6 +35,7 @@ export interface AccessRegistry {
 
 export interface AccessPermissions {
   allowAI: boolean;
+  allowFallbackAI: boolean;
   allowExport: boolean;
   scansRemainingToday: number | null;
   scansRemainingTotal: number | null;

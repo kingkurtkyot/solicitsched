@@ -114,6 +114,7 @@ function computePermissions(renter: RenterRecord, today: string): AccessPermissi
     r.maxScansTotal !== null ? Math.max(0, r.maxScansTotal - r.stats.totalScans) : null;
   return {
     allowAI: r.allowAI,
+    allowFallbackAI: r.allowFallbackAI !== false,
     allowExport: r.allowExport,
     scansRemainingToday: remDaily,
     scansRemainingTotal: remTotal,
@@ -139,6 +140,7 @@ export async function verifyAndTouchAccess(params: {
       renterName: "Owner (Admin)",
       permissions: {
         allowAI: true,
+        allowFallbackAI: true,
         allowExport: true,
         scansRemainingToday: null,
         scansRemainingTotal: null,
@@ -154,6 +156,7 @@ export async function verifyAndTouchAccess(params: {
       lockEnabled: false,
       permissions: {
         allowAI: true,
+        allowFallbackAI: true,
         allowExport: true,
         scansRemainingToday: null,
         scansRemainingTotal: null,
@@ -171,6 +174,7 @@ export async function verifyAndTouchAccess(params: {
       message: "Invite code required. Ask the owner for an access link or code.",
       permissions: {
         allowAI: false,
+        allowFallbackAI: false,
         allowExport: false,
         scansRemainingToday: 0,
         scansRemainingTotal: 0,
@@ -190,6 +194,7 @@ export async function verifyAndTouchAccess(params: {
       message: "Invalid access code. Please check your code or contact the owner.",
       permissions: {
         allowAI: false,
+        allowFallbackAI: false,
         allowExport: false,
         scansRemainingToday: 0,
         scansRemainingTotal: 0,
@@ -210,6 +215,7 @@ export async function verifyAndTouchAccess(params: {
       message: "Your access has been deactivated by the owner.",
       permissions: {
         allowAI: false,
+        allowFallbackAI: false,
         allowExport: false,
         scansRemainingToday: 0,
         scansRemainingTotal: 0,
@@ -228,6 +234,7 @@ export async function verifyAndTouchAccess(params: {
       message: `Your access expired on ${renter.expiresAt}. Contact the owner to renew.`,
       permissions: {
         allowAI: false,
+        allowFallbackAI: false,
         allowExport: false,
         scansRemainingToday: 0,
         scansRemainingTotal: 0,
@@ -269,14 +276,18 @@ export async function authorizeAndRecordAIScan(params: {
   adminKey?: string | null;
   userAgent?: string | null;
   increment?: boolean;
-}): Promise<{ allowed: true } | { allowed: false; status: number; error: string }> {
+  hasOwnApiKey?: boolean;
+}): Promise<
+  | { allowed: true; allowFallbackAI: boolean }
+  | { allowed: false; status: number; error: string }
+> {
   if (isAdminKeyValid(params.adminKey) || isAdminKeyValid(params.code)) {
-    return { allowed: true };
+    return { allowed: true, allowFallbackAI: true };
   }
 
   const registry = await loadAccessRegistry();
   if (!registry.lockEnabled) {
-    return { allowed: true };
+    return { allowed: true, allowFallbackAI: true };
   }
 
   const cleanCode = (params.code || "").trim().toUpperCase();
@@ -319,6 +330,15 @@ export async function authorizeAndRecordAIScan(params: {
       error: "AI scanning is restricted for your account by the owner.",
     };
   }
+  const canUseFallback = renter.allowFallbackAI !== false;
+  if (!canUseFallback && !params.hasOwnApiKey) {
+    return {
+      allowed: false,
+      status: 403,
+      error:
+        "Your plan requires your own free Google Gemini API key. Follow the 4-step guide in Settings (or here) to paste your key.",
+    };
+  }
   if (renter.maxScansDaily !== null && renter.stats.todayScans >= renter.maxScansDaily) {
     return {
       allowed: false,
@@ -350,7 +370,7 @@ export async function authorizeAndRecordAIScan(params: {
     await saveAccessRegistry(registry);
   }
 
-  return { allowed: true };
+  return { allowed: true, allowFallbackAI: canUseFallback };
 }
 
 export async function trackRenterUsageEvent(params: {

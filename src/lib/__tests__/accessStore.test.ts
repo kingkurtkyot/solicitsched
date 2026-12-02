@@ -20,6 +20,7 @@ function makeRenter(overrides: Partial<RenterRecord> = {}): RenterRecord {
     active: overrides.active ?? true,
     expiresAt: overrides.expiresAt ?? null,
     allowAI: overrides.allowAI ?? true,
+    allowFallbackAI: overrides.allowFallbackAI ?? true,
     allowExport: overrides.allowExport ?? true,
     maxScansTotal: overrides.maxScansTotal ?? null,
     maxScansDaily: overrides.maxScansDaily ?? null,
@@ -126,5 +127,48 @@ describe("Renter Access Control & Usage Tracking", () => {
     const reg = await loadAccessRegistry();
     expect(reg.renters[0].stats.totalScans).toBe(2);
     expect(reg.renters[0].stats.totalExports).toBe(1);
+  });
+
+  it("enforces allowFallbackAI: blocks fallback AI when false unless renter supplies own Gemini key", async () => {
+    await saveAccessRegistry({
+      lockEnabled: true,
+      renters: [
+        makeRenter({
+          id: "r-byok",
+          accessCode: "SOL-BYOK-7777",
+          allowAI: true,
+          allowFallbackAI: false,
+        }),
+      ],
+      updatedAt: new Date().toISOString(),
+    });
+
+    const verified = await verifyAndTouchAccess({ code: "SOL-BYOK-7777" });
+    expect(verified.valid).toBe(true);
+    expect(verified.permissions.allowAI).toBe(true);
+    expect(verified.permissions.allowFallbackAI).toBe(false);
+
+    const noOwnKey = await authorizeAndRecordAIScan({
+      code: "SOL-BYOK-7777",
+      increment: false,
+      hasOwnApiKey: false,
+    });
+    expect(noOwnKey.allowed).toBe(false);
+    if (!noOwnKey.allowed) {
+      expect(noOwnKey.status).toBe(403);
+    }
+
+    const withOwnKey = await authorizeAndRecordAIScan({
+      code: "SOL-BYOK-7777",
+      increment: true,
+      hasOwnApiKey: true,
+    });
+    expect(withOwnKey.allowed).toBe(true);
+    if (withOwnKey.allowed) {
+      expect(withOwnKey.allowFallbackAI).toBe(false);
+    }
+
+    const reg = await loadAccessRegistry();
+    expect(reg.renters[0].stats.totalScans).toBe(1);
   });
 });

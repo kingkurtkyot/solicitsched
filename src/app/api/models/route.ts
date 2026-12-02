@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CURATED_FALLBACK_MODELS, GEMINI_API_BASE } from "@/config/gemini";
+import { verifyAndTouchAccess } from "@/lib/accessStore";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -12,16 +13,24 @@ interface GeminiModelEntry {
 }
 
 export async function GET(req: NextRequest) {
+  const ownApiKey = req.headers.get("x-gemini-api-key")?.trim() || "";
+  const access = await verifyAndTouchAccess({
+    code: req.headers.get("x-access-code"),
+    adminKey: req.headers.get("x-admin-key"),
+    userAgent: req.headers.get("user-agent"),
+    countSession: false,
+  });
+
+  const allowFallback = access.valid && access.permissions.allowFallbackAI;
   const apiKey =
-    req.headers.get("x-gemini-api-key")?.trim() ||
-    process.env.GEMINI_API_KEY?.trim() ||
-    "";
+    ownApiKey || (allowFallback ? process.env.GEMINI_API_KEY?.trim() || "" : "");
 
   if (!apiKey) {
     return NextResponse.json({
       models: CURATED_FALLBACK_MODELS,
       source: "fallback",
       keyConfigured: false,
+      fallbackBlocked: !allowFallback,
     });
   }
 

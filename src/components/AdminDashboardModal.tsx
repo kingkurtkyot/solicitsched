@@ -64,6 +64,7 @@ export function AdminDashboardModal({
   const [newDailyLimit, setNewDailyLimit] = useState("25");
   const [newTotalLimit, setNewTotalLimit] = useState("");
   const [newAllowAI, setNewAllowAI] = useState(true);
+  const [newAllowFallbackAI, setNewAllowFallbackAI] = useState(false);
   const [newAllowExport, setNewAllowExport] = useState(true);
   const [creating, setCreating] = useState(false);
 
@@ -168,6 +169,7 @@ export function AdminDashboardModal({
           maxScansDaily: newDailyLimit ? Number(newDailyLimit) : null,
           maxScansTotal: newTotalLimit ? Number(newTotalLimit) : null,
           allowAI: newAllowAI,
+          allowFallbackAI: newAllowFallbackAI,
           allowExport: newAllowExport,
         }),
       });
@@ -538,6 +540,17 @@ export function AdminDashboardModal({
                       />
                       Allow AI Scanning
                     </label>
+                    {newAllowAI && (
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={newAllowFallbackAI}
+                          onChange={(e) => setNewAllowFallbackAI(e.target.checked)}
+                          className="rounded"
+                        />
+                        Allow Owner&apos;s Fallback AI (unchecked = own free Gemini key required)
+                      </label>
+                    )}
                     <label className="inline-flex items-center gap-1.5 cursor-pointer">
                       <input
                         type="checkbox"
@@ -691,8 +704,13 @@ export function AdminDashboardModal({
                               Restrictions
                             </span>
                             <strong>
-                              AI: {r.allowAI ? "On" : "Off"} · Exp:{" "}
-                              {r.allowExport ? "On" : "Off"}
+                              AI:{" "}
+                              {!r.allowAI
+                                ? "Off"
+                                : r.allowFallbackAI !== false
+                                  ? "Owner Fallback"
+                                  : "Own Key Only"}{" "}
+                              · Exp: {r.allowExport ? "On" : "Off"}
                             </strong>
                           </div>
                           <div>
@@ -842,8 +860,8 @@ export function AdminDashboardModal({
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-4 text-xs font-medium pt-1">
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+            <div className="flex flex-col gap-2.5 text-xs font-medium pt-1">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={editingRenter.allowAI}
@@ -853,7 +871,22 @@ export function AdminDashboardModal({
                 />
                 Allow AI Scanning
               </label>
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              {editingRenter.allowAI && (
+                <label className="inline-flex items-center gap-2 cursor-pointer pl-4">
+                  <input
+                    type="checkbox"
+                    checked={editingRenter.allowFallbackAI !== false}
+                    onChange={(e) =>
+                      setEditingRenter({
+                        ...editingRenter,
+                        allowFallbackAI: e.target.checked,
+                      })
+                    }
+                  />
+                  Allow Owner&apos;s Fallback AI (unchecked = renter must use own free Gemini key)
+                </label>
+              )}
+              <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={editingRenter.allowExport}
@@ -887,6 +920,7 @@ export function AdminDashboardModal({
                     maxScansDaily: editingRenter.maxScansDaily,
                     maxScansTotal: editingRenter.maxScansTotal,
                     allowAI: editingRenter.allowAI,
+                    allowFallbackAI: editingRenter.allowFallbackAI !== false,
                     allowExport: editingRenter.allowExport,
                   });
                   setEditingRenter(null);

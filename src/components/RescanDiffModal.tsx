@@ -2,11 +2,13 @@
 
 import React, { useState } from "react";
 import { RefreshCw, X, Check, ArrowRight } from "lucide-react";
+import { GeminiKeyGuide } from "@/components/GeminiKeyGuide";
 import { CURATED_FALLBACK_MODELS } from "@/config/gemini";
 import { getAccessAuthHeaders } from "@/lib/accessClient";
 import { getImageDataUrl, loadApiKey } from "@/lib/db";
 import { normalizeExtractionDraft } from "@/lib/extraction";
 import { buildLearningContextBlock } from "@/lib/learning";
+import type { AccessVerifyResponse } from "@/types/access";
 import type {
   Correction,
   ExtractionDraft,
@@ -21,6 +23,8 @@ interface RescanDiffModalProps {
   corrections: Correction[];
   settings: Settings;
   availableModels: Array<{ id: string; displayName: string }>;
+  access?: AccessVerifyResponse;
+  onApiKeySaved?: () => void;
   onApply: (updated: SolicitRecord, originalBeforeRescan: SolicitRecord) => Promise<void>;
   onClose: () => void;
 }
@@ -70,6 +74,8 @@ export function RescanDiffModal({
   corrections,
   settings,
   availableModels,
+  access,
+  onApiKeySaved,
   onApply,
   onClose,
 }: RescanDiffModalProps) {
@@ -79,6 +85,14 @@ export function RescanDiffModal({
   const [error, setError] = useState<string | null>(null);
   const [rescanned, setRescanned] = useState<SolicitRecord | null>(null);
   const [choices, setChoices] = useState<Record<string, "keep" | "new">>({});
+  const [hasOwnKey, setHasOwnKey] = useState(() => Boolean(loadApiKey().trim()));
+
+  const needsOwnKey = Boolean(
+    access?.role === "renter" &&
+      access.permissions.allowAI &&
+      !access.permissions.allowFallbackAI &&
+      !hasOwnKey
+  );
 
   const modelsList =
     availableModels.length > 0 ? availableModels : CURATED_FALLBACK_MODELS;
@@ -220,6 +234,18 @@ export function RescanDiffModal({
         </div>
 
         <div className="p-4 overflow-y-auto space-y-4 flex-1">
+          {needsOwnKey && (
+            <GeminiKeyGuide
+              requiresOwnKey
+              compact
+              onKeySaved={() => {
+                setHasOwnKey(true);
+                setError(null);
+                onApiKeySaved?.();
+              }}
+            />
+          )}
+
           {/* Model comparison selector */}
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 p-3 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
             <div>

@@ -18,6 +18,7 @@ import {
   Upload,
 } from "lucide-react";
 import { CURATED_FALLBACK_MODELS } from "@/config/gemini";
+import { GeminiKeyGuide } from "@/components/GeminiKeyGuide";
 import {
   exportBackupJSON,
   getAllImageStats,
@@ -267,15 +268,46 @@ export function SettingsView({
               Exports:{" "}
               <strong>{access.permissions.allowExport ? "Allowed" : "Restricted"}</strong>
             </span>
+            {access.permissions.allowAI && (
+              <span>
+                AI Connection:{" "}
+                <strong
+                  className={
+                    access.permissions.allowFallbackAI
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-amber-600 dark:text-amber-400"
+                  }
+                >
+                  {access.permissions.allowFallbackAI
+                    ? "Owner Fallback AI Allowed (or Own Key)"
+                    : "Own Free Gemini Key Required"}
+                </strong>
+              </span>
+            )}
           </div>
         )}
       </section>
 
       {/* Gemini API & Model */}
       <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-4">
-        <div className="flex items-center gap-2">
-          <KeyRound className="w-5 h-5 text-blue-600" />
-          <h2 className="text-base font-bold">Gemini AI Configuration</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <KeyRound className="w-5 h-5 text-blue-600" />
+            <h2 className="text-base font-bold">Gemini AI Configuration</h2>
+          </div>
+          {access?.role === "renter" && access.permissions.allowAI && (
+            <span
+              className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
+                access.permissions.allowFallbackAI
+                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                  : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+              }`}
+            >
+              {access.permissions.allowFallbackAI
+                ? "Connected to Owner's Fallback AI"
+                : "Own Gemini Key Required"}
+            </span>
+          )}
         </div>
 
         <div className="space-y-2">
@@ -291,7 +323,11 @@ export function SettingsView({
                   setApiKey(e.target.value);
                   saveApiKey(e.target.value);
                 }}
-                placeholder="AIza... (or leave blank to use server env GEMINI_API_KEY)"
+                placeholder={
+                  access?.role === "renter" && !access.permissions.allowFallbackAI
+                    ? "AIza... (Required — paste your free Google Gemini key)"
+                    : "AIza... (or leave blank to use owner's fallback AI)"
+                }
                 className="w-full rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2.5 pr-11 bg-white dark:bg-slate-950"
               />
               <button
@@ -330,6 +366,15 @@ export function SettingsView({
             </p>
           )}
         </div>
+
+        <GeminiKeyGuide
+          requiresOwnKey={Boolean(
+            access?.role === "renter" &&
+              access.permissions.allowAI &&
+              !access.permissions.allowFallbackAI &&
+              !apiKey.trim()
+          )}
+        />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>

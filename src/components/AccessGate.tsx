@@ -71,6 +71,7 @@ export function AccessGate({ children }: AccessGateProps) {
           message: "Unable to verify access. Check your internet connection.",
           permissions: {
             allowAI: false,
+            allowFallbackAI: false,
             allowExport: false,
             scansRemainingToday: 0,
             scansRemainingTotal: 0,
@@ -207,6 +208,7 @@ export function AccessGate({ children }: AccessGateProps) {
     lockEnabled: false,
     permissions: {
       allowAI: true,
+      allowFallbackAI: true,
       allowExport: true,
       scansRemainingToday: null,
       scansRemainingTotal: null,

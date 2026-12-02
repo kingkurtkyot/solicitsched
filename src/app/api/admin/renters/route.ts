@@ -81,6 +81,7 @@ export async function POST(req: NextRequest) {
     notes?: string;
     expiresAt?: string | null;
     allowAI?: boolean;
+    allowFallbackAI?: boolean;
     allowExport?: boolean;
     maxScansTotal?: number | null;
     maxScansDaily?: number | null;
@@ -125,6 +126,7 @@ export async function POST(req: NextRequest) {
     active: true,
     expiresAt: body.expiresAt || null,
     allowAI: body.allowAI !== false,
+    allowFallbackAI: body.allowFallbackAI !== false,
     allowExport: body.allowExport !== false,
     maxScansTotal:
       typeof body.maxScansTotal === "number" && body.maxScansTotal > 0
@@ -172,6 +174,7 @@ export async function PATCH(req: NextRequest) {
     active?: boolean;
     expiresAt?: string | null;
     allowAI?: boolean;
+    allowFallbackAI?: boolean;
     allowExport?: boolean;
     maxScansTotal?: number | null;
     maxScansDaily?: number | null;
@@ -201,6 +204,10 @@ export async function PATCH(req: NextRequest) {
     active: body.active !== undefined ? body.active : cur.active,
     expiresAt: body.expiresAt !== undefined ? body.expiresAt : cur.expiresAt,
     allowAI: body.allowAI !== undefined ? body.allowAI : cur.allowAI,
+    allowFallbackAI:
+      body.allowFallbackAI !== undefined
+        ? body.allowFallbackAI
+        : cur.allowFallbackAI !== false,
     allowExport: body.allowExport !== undefined ? body.allowExport : cur.allowExport,
     maxScansTotal:
       body.maxScansTotal !== undefined ? body.maxScansTotal : cur.maxScansTotal,

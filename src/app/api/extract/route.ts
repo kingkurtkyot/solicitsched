@@ -143,12 +143,14 @@ export async function POST(req: NextRequest) {
     const accessCode = req.headers.get("x-access-code");
     const adminKey = req.headers.get("x-admin-key");
     const userAgent = req.headers.get("user-agent");
+    const ownApiKey = req.headers.get("x-gemini-api-key")?.trim() || "";
 
     const authCheck = await authorizeAndRecordAIScan({
       code: accessCode,
       adminKey,
       userAgent,
       increment: false,
+      hasOwnApiKey: Boolean(ownApiKey),
     });
     if (!authCheck.allowed) {
       return NextResponse.json({ error: authCheck.error }, { status: authCheck.status });
@@ -177,15 +179,15 @@ export async function POST(req: NextRequest) {
     };
 
     const apiKey =
-      req.headers.get("x-gemini-api-key")?.trim() ||
-      process.env.GEMINI_API_KEY?.trim() ||
-      "";
+      ownApiKey ||
+      (authCheck.allowFallbackAI ? process.env.GEMINI_API_KEY?.trim() || "" : "");
 
     if (!apiKey) {
       return NextResponse.json(
         {
-          error:
-            "Missing Gemini API key. Add your key in Settings or set GEMINI_API_KEY on the server.",
+          error: authCheck.allowFallbackAI
+            ? "Missing Gemini API key. Add your key in Settings or set GEMINI_API_KEY on the server."
+            : "Your plan requires your own free Google Gemini API key. Follow the 4-step guide in Settings to add your key.",
         },
         { status: 401 }
       );
@@ -330,6 +332,7 @@ export async function POST(req: NextRequest) {
       adminKey,
       userAgent,
       increment: true,
+      hasOwnApiKey: Boolean(ownApiKey),
     });
 
     return NextResponse.json({ extracted: parsed, modelUsed: modelId });

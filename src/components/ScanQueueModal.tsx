@@ -11,12 +11,14 @@ import {
   Loader2,
   FileImage,
 } from "lucide-react";
+import { GeminiKeyGuide } from "@/components/GeminiKeyGuide";
 import { RecordForm } from "@/components/RecordForm";
 import { getAccessAuthHeaders } from "@/lib/accessClient";
 import { loadApiKey, saveImagePair } from "@/lib/db";
 import { normalizeExtractionDraft } from "@/lib/extraction";
 import { processImageFile, type ProcessedImageBundle } from "@/lib/imageProcessor";
 import { buildLearningContextBlock } from "@/lib/learning";
+import type { AccessVerifyResponse } from "@/types/access";
 import type {
   Correction,
   ExtractionDraft,
@@ -41,6 +43,8 @@ interface ScanQueueModalProps {
   groups: Group[];
   corrections: Correction[];
   settings: Settings;
+  access?: AccessVerifyResponse;
+  onApiKeySaved?: () => void;
   onCreateGroup: (name: string) => Promise<Group>;
   onSaveReviewedRecord: (
     record: SolicitRecord,
@@ -67,6 +71,8 @@ export function ScanQueueModal({
   groups,
   corrections,
   settings,
+  access,
+  onApiKeySaved,
   onCreateGroup,
   onSaveReviewedRecord,
   onClose,
@@ -75,6 +81,14 @@ export function ScanQueueModal({
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [activeReviewId, setActiveReviewId] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [hasOwnKey, setHasOwnKey] = useState(() => Boolean(loadApiKey().trim()));
+
+  const needsOwnKey = Boolean(
+    access?.role === "renter" &&
+      access.permissions.allowAI &&
+      !access.permissions.allowFallbackAI &&
+      !hasOwnKey
+  );
 
   const updateItem = (id: string, patch: Partial<QueueItem>) => {
     setQueue((prev) => prev.map((it) => (it.id === id ? { ...it, ...patch } : it)));
@@ -273,6 +287,17 @@ export function ScanQueueModal({
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-5">
+          {needsOwnKey && (
+            <GeminiKeyGuide
+              requiresOwnKey
+              compact
+              onKeySaved={() => {
+                setHasOwnKey(true);
+                onApiKeySaved?.();
+              }}
+            />
+          )}
+
           {/* Upload & Camera Controls */}
           <div
             onDragOver={(e) => {
@@ -388,7 +413,8 @@ export function ScanQueueModal({
                             <RefreshCw className="w-3 h-3" />
                             Retry
                           </button>
-                          {item.error?.toLowerCase().includes("api key") && (
+                          {(item.error?.toLowerCase().includes("api key") ||
+                            item.error?.toLowerCase().includes("gemini")) && (
                             <button
                               type="button"
                               onClick={onOpenSettings}
